@@ -1,0 +1,13 @@
+# Update seed data for demo roles
+
+- Date: 2026-12-21
+- Type: fix
+- Scope: seed
+- Target: role-based navigation
+
+Applied update seed data for demo roles for role-based navigation to keep the seed module consistent with current role and validation rules.
+
+## Verification
+
+- Confirmed form validation matches server-side constraints
+- Ran targeted tests for the affected workflow
