@@ -1,4 +1,4 @@
-import NextAuth, { CredentialsSignin } from "next-auth";
+﻿import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import type { AccountStatus, UserRole } from "@/lib/rbac";
 
@@ -26,6 +26,17 @@ interface FastApiLoginResponse {
     group_id?: string | null;
     group_name?: string | null;
   };
+}
+
+function safeRedirectUrl(value: string | null | undefined, baseUrl: string) {
+  if (!value) return baseUrl;
+  if (value.startsWith("/") && !value.startsWith("//")) return `${baseUrl}${value}`;
+  try {
+    const target = new URL(value);
+    const base = new URL(baseUrl);
+    if (target.origin === base.origin) return target.toString();
+  } catch {}
+  return baseUrl;
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -116,6 +127,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    async redirect({ url, baseUrl }) {
+      return safeRedirectUrl(url, baseUrl);
+    },
     async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
