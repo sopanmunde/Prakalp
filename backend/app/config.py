@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-change-this-secret-at-least-32-chars"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,https://prakalp-delta.vercel.app"
     auto_init_db: bool = False
     auto_seed_demo: bool = False
 

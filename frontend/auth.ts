@@ -28,13 +28,23 @@ interface FastApiLoginResponse {
   };
 }
 
+function allowedOrigins(baseUrl: string): Set<string> {
+  const origins = new Set<string>();
+  for (const raw of [baseUrl, process.env.AUTH_URL, "http://localhost:3000", "https://prakalp-delta.vercel.app"]) {
+    if (!raw) continue;
+    try {
+      origins.add(new URL(raw).origin);
+    } catch {}
+  }
+  return origins;
+}
+
 function safeRedirectUrl(value: string | null | undefined, baseUrl: string) {
   if (!value) return baseUrl;
   if (value.startsWith("/") && !value.startsWith("//")) return `${baseUrl}${value}`;
   try {
     const target = new URL(value);
-    const base = new URL(baseUrl);
-    if (target.origin === base.origin) return target.toString();
+    if (allowedOrigins(baseUrl).has(target.origin)) return target.toString();
   } catch {}
   return baseUrl;
 }
