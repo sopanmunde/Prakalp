@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { Suspense, useState } from "react";
@@ -60,7 +60,8 @@ const DEMO_ACCOUNTS = [
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const rawCallback = searchParams.get("callbackUrl") || "/dashboard";
+  const callbackUrl = rawCallback.startsWith("/") && !rawCallback.startsWith("//") ? rawCallback : "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -111,8 +112,7 @@ function SignInContent() {
         return;
       }
 
-      router.push(callbackUrl);
-      router.refresh();
+      window.location.assign(callbackUrl);
     } catch {
       setError(
         "Unable to reach authentication service. Ensure FastAPI is running."
@@ -238,7 +238,7 @@ function SignInContent() {
                     <InputGroupInput
                       id="password"
                       type={showPassword ? "text" : "password"}
-                      placeholder="••••••••"
+                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -363,3 +363,5 @@ export default function SignInPage() {
     </Suspense>
   );
 }
+
+

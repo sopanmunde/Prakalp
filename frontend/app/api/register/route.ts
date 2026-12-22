@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
+import { getFastApiUrl } from "@/lib/api-config";
 
-const FASTAPI_URL = process.env.FASTAPI_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const FASTAPI_URL = getFastApiUrl();
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,8 +19,9 @@ export async function POST(request: NextRequest) {
     });
   } catch {
     return NextResponse.json(
-      { detail: "FastAPI backend is unreachable on port 8000." },
+      { detail: `FastAPI backend is unreachable at ${FASTAPI_URL}.` },
       { status: 502 }
     );
   }
 }
+
