@@ -1,7 +1,7 @@
 ﻿import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import type { AccountStatus, UserRole } from "@/lib/rbac";
-import { getAuthBaseUrl, getFastApiUrl } from "@/lib/api-config";
+import { getAuthBaseUrl, getFastApiUrl, isHosted } from "@/lib/api-config";
 
 const FASTAPI_URL = getFastApiUrl();
 
@@ -31,8 +31,10 @@ interface FastApiLoginResponse {
 
 function allowedOrigins(baseUrl: string): Set<string> {
   const origins = new Set<string>();
+  const hosted = isHosted();
   for (const raw of [baseUrl, getAuthBaseUrl(baseUrl), process.env.AUTH_URL, "http://localhost:3000", "https://prakalp-delta.vercel.app"]) {
     if (!raw) continue;
+    if (hosted && raw.includes("localhost")) continue;
     try {
       origins.add(new URL(raw).origin);
     } catch {}
@@ -46,6 +48,9 @@ function safeRedirectUrl(value: string | null | undefined, baseUrl: string) {
   if (value.startsWith("/") && !value.startsWith("//")) return `${resolvedBase}${value}`;
   try {
     const target = new URL(value);
+    if (isHosted() && target.origin.includes("localhost")) {
+      return `${resolvedBase}${target.pathname}${target.search}${target.hash}`;
+    }
     if (allowedOrigins(resolvedBase).has(target.origin)) return target.toString();
   } catch {}
   return `${resolvedBase}/dashboard`;

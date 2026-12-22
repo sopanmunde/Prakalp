@@ -5,33 +5,41 @@ import { canAccessRoute, getRoleHome } from "@/lib/rbac";
 const PROTECTED_PREFIXES = ["/dashboard", "/appform", "/profile", "/settings", "/unauthorized"];
 const AUTH_ROUTES = ["/sign-in", "/sign-up"];
 
+function requestOrigin(req: { nextUrl: URL; headers: Headers }): string {
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost ?? req.headers.get("host");
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (host) return `${proto ?? (host.includes("localhost") ? "http" : "https")}://${host}`;
+  return req.nextUrl.origin;
+}
+
 export default auth((req) => {
   const { pathname, search } = req.nextUrl;
+  const origin = requestOrigin(req);
   const session = req.auth;
   const isAuthenticated = Boolean(session?.user && session.accessToken);
 
   const isAuthPage = AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   if (isAuthPage && isAuthenticated) {
-    return NextResponse.redirect(new URL(getRoleHome(session?.user?.role), req.url));
+    return NextResponse.redirect(new URL(getRoleHome(session?.user?.role), origin));
   }
 
   const sessionRoles = session?.user?.roles ?? (session?.user?.role ? [session.user.role] : []);
-
   const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   if (!isProtected) return NextResponse.next();
 
   if (!isAuthenticated || !session?.user) {
-    const signInUrl = new URL("/sign-in", req.url);
+    const signInUrl = new URL("/sign-in", origin);
     signInUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
     return NextResponse.redirect(signInUrl);
   }
 
   if (pathname === "/dashboard" || pathname === "/dashboard/") {
-    return NextResponse.redirect(new URL(getRoleHome(session.user.role), req.url));
+    return NextResponse.redirect(new URL(getRoleHome(session.user.role), origin));
   }
 
   if (!canAccessRoute(sessionRoles, pathname)) {
-    return NextResponse.redirect(new URL("/unauthorized", req.url));
+    return NextResponse.redirect(new URL("/unauthorized", origin));
   }
 
   return NextResponse.next();
