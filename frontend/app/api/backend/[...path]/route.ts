@@ -60,7 +60,7 @@ async function proxyToFastApi(
     });
   } catch {
     return NextResponse.json(
-      { detail: "FastAPI backend is unreachable on port 8000." },
+      { detail: `FastAPI backend is unreachable at ${FASTAPI_URL}.` },
       { status: 502 }
     );
   }
