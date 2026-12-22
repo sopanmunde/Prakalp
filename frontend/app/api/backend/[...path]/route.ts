@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { getFastApiUrl } from "@/lib/api-config";
 
-const FASTAPI_URL = process.env.FASTAPI_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const FASTAPI_URL = getFastApiUrl();
 
 const ALLOWED_TOP_SEGMENTS = new Set(["auth", "admin", "groups", "projects", "dashboard", "workspace"]);
 

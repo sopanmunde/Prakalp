@@ -1,8 +1,9 @@
 ﻿import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import type { AccountStatus, UserRole } from "@/lib/rbac";
+import { getAuthBaseUrl, getFastApiUrl } from "@/lib/api-config";
 
-const FASTAPI_URL = process.env.FASTAPI_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const FASTAPI_URL = getFastApiUrl();
 
 class CustomAuthError extends CredentialsSignin {
   constructor(code: string) {
@@ -30,7 +31,7 @@ interface FastApiLoginResponse {
 
 function allowedOrigins(baseUrl: string): Set<string> {
   const origins = new Set<string>();
-  for (const raw of [baseUrl, process.env.AUTH_URL, "http://localhost:3000", "https://prakalp-delta.vercel.app"]) {
+  for (const raw of [baseUrl, getAuthBaseUrl(baseUrl), process.env.AUTH_URL, "http://localhost:3000", "https://prakalp-delta.vercel.app"]) {
     if (!raw) continue;
     try {
       origins.add(new URL(raw).origin);
@@ -40,13 +41,14 @@ function allowedOrigins(baseUrl: string): Set<string> {
 }
 
 function safeRedirectUrl(value: string | null | undefined, baseUrl: string) {
-  if (!value) return baseUrl;
-  if (value.startsWith("/") && !value.startsWith("//")) return `${baseUrl}${value}`;
+  const resolvedBase = getAuthBaseUrl(baseUrl);
+  if (!value) return `${resolvedBase}/dashboard`;
+  if (value.startsWith("/") && !value.startsWith("//")) return `${resolvedBase}${value}`;
   try {
     const target = new URL(value);
-    if (allowedOrigins(baseUrl).has(target.origin)) return target.toString();
+    if (allowedOrigins(resolvedBase).has(target.origin)) return target.toString();
   } catch {}
-  return baseUrl;
+  return `${resolvedBase}/dashboard`;
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -69,23 +71,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const otpCode = typeof credentials?.otp_code === "string" && credentials.otp_code.trim() ? credentials.otp_code.trim() : null;
         if (!email || !password) throw new CustomAuthError("Email and password are required.");
 
-        let response: Response;
-        try {
-          response = await fetch(`${FASTAPI_URL}/api/v1/auth/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email,
-              password,
-              selected_role: selectedRole,
-              require_role_choice: !selectedRole,
-              otp_code: otpCode,
-              require_2fa: true,
-            }),
-            cache: "no-store",
-          });
-        } catch {
-          throw new CustomAuthError("Authentication server is unreachable. Start FastAPI on port 8000.");
+        const loginBody = JSON.stringify({
+          email,
+          password,
+          selected_role: selectedRole,
+          require_role_choice: !selectedRole,
+          otp_code: otpCode,
+          require_2fa: true,
+        });
+        let response: Response | undefined;
+        let lastError: unknown;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            response = await fetch(`${FASTAPI_URL}/api/v1/auth/login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: loginBody,
+              cache: "no-store",
+              signal: AbortSignal.timeout(25000),
+            });
+            break;
+          } catch (err) {
+            lastError = err;
+            if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+          }
+        }
+        if (!response) {
+          console.error("[auth] FastAPI login failed", FASTAPI_URL, lastError);
+          throw new CustomAuthError(`Authentication server is unreachable at ${FASTAPI_URL}. Check FASTAPI_URL / backend deployment.`);
         }
 
         if (!response.ok) {
