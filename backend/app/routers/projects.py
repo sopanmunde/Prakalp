@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
+from app.email_service import send_email_notification
 from app.deps import (
     assert_department_scope,
     get_current_user,
@@ -28,16 +29,29 @@ from app.deps import (
 )
 from app.models import (
     Group,
+    GroupMember,
     GroupStatus,
     Notification,
+    NotificationStatus,
     Project,
+    ProjectConnectConsent,
+    ProjectConnectRequest,
     ProjectStatus,
     SystemSetting,
     User,
     WorkflowEvent,
 )
 from app.rbac import GLOBAL_SCOPE_ROLES
-from app.schemas import ProjectCreateRequest, ProjectPublic, ProjectReviewRequest, ProjectUpdateRequest
+from app.schemas import (
+    ProjectConnectConsentOut,
+    ProjectConnectConsentRequest,
+    ProjectConnectCreateRequest,
+    ProjectConnectRequestOut,
+    ProjectCreateRequest,
+    ProjectPublic,
+    ProjectReviewRequest,
+    ProjectUpdateRequest,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -403,7 +417,40 @@ def review_project(project_id: uuid.UUID, payload: ProjectReviewRequest, current
     old = project.status.value
     now = _utcnow()
 
-    if user_has_role(db, current_user, "HOD") and user_has_permission(db, current_user, "projects.review"):
+    is_assigned_guide = bool(project.group and any(a.faculty_id == current_user.id for a in project.group.guide_allocations))
+    audit_action = "PROJECT_REVIEWED"
+
+    if (
+        project.status in {ProjectStatus.SUBMITTED, ProjectStatus.UNDER_GUIDE_REVIEW}
+        and is_assigned_guide
+        and user_has_permission(db, current_user, "projects.review")
+        and target in {ProjectStatus.UNDER_GUIDE_REVIEW.value, ProjectStatus.CHANGES_REQUESTED.value, ProjectStatus.HOD_REVIEW.value}
+    ):
+        if target == ProjectStatus.CHANGES_REQUESTED.value and (not payload.review_notes or not payload.review_notes.strip()):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A comment is required when requesting changes.")
+        project.status = ProjectStatus(target)
+        project.guide_comment = payload.review_notes
+        project.guide_reviewed_at = now
+        if project.status == ProjectStatus.HOD_REVIEW:
+            project.guide_approved_by = current_user.id
+            project.guide_decision = "RECOMMENDED"
+            project.group.workflow_stage = "HOD Review"
+            audit_action = "GUIDE_RECOMMENDED"
+        elif project.status == ProjectStatus.CHANGES_REQUESTED:
+            project.guide_decision = "CHANGES_REQUESTED"
+            project.group.workflow_stage = "Guide Review"
+            project.group.final_decision = "Changes Requested"
+            audit_action = "GUIDE_CHANGES_REQUESTED"
+        else:
+            project.guide_decision = "IN_REVIEW"
+            project.group.workflow_stage = "Guide Review"
+            audit_action = "GUIDE_REVIEW_STARTED"
+        for m in project.group.members:
+            if m.user_id:
+                db.add(Notification(user_id=m.user_id, title="Faculty Guide Review Updated", body=f"Guide marked '{project.title}' as {target.replace('_', ' ')}."))
+        db.add(WorkflowEvent(group_id=project.group.id, project_id=project.id, actor_id=current_user.id, stage="Faculty Review", action=target, comment=payload.review_notes))
+
+    elif user_has_role(db, current_user, "HOD") and user_has_permission(db, current_user, "projects.review"):
         if not project.group or not project.group.department_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Project department is not configured.")
         assert_department_scope(db, current_user, project.group.department_id)
@@ -419,38 +466,11 @@ def review_project(project_id: uuid.UUID, payload: ProjectReviewRequest, current
             project.hod_approved_by = current_user.id
             project.group.workflow_stage = "Completed"
             project.group.final_decision = "Approved"
+            audit_action = "HOD_FINAL_APPROVED"
         else:
             project.group.final_decision = "Changes Requested"
+            audit_action = "HOD_CHANGES_REQUESTED"
         db.add(WorkflowEvent(group_id=project.group.id, project_id=project.id, actor_id=current_user.id, stage="HOD Final Approval", action=target, comment=payload.review_notes))
-
-    elif user_has_role(db, current_user, "FACULTY") and user_has_permission(db, current_user, "projects.review"):
-        if not project.group or not any(a.faculty_id == current_user.id for a in project.group.guide_allocations):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Faculty guides can only review assigned projects.")
-        allowed = {ProjectStatus.UNDER_GUIDE_REVIEW.value, ProjectStatus.CHANGES_REQUESTED.value, ProjectStatus.HOD_REVIEW.value}
-        if target not in allowed:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid faculty review action.")
-        if project.status not in {ProjectStatus.SUBMITTED, ProjectStatus.UNDER_GUIDE_REVIEW}:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project is not ready for faculty review.")
-        if target == ProjectStatus.CHANGES_REQUESTED.value and (not payload.review_notes or not payload.review_notes.strip()):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A comment is required when requesting changes.")
-        project.status = ProjectStatus(target)
-        project.guide_comment = payload.review_notes
-        project.guide_reviewed_at = now
-        if project.status == ProjectStatus.HOD_REVIEW:
-            project.guide_approved_by = current_user.id
-            project.guide_decision = "RECOMMENDED"
-            project.group.workflow_stage = "HOD Review"
-        elif project.status == ProjectStatus.CHANGES_REQUESTED:
-            project.guide_decision = "CHANGES_REQUESTED"
-            project.group.workflow_stage = "Guide Review"
-            project.group.final_decision = "Changes Requested"
-        else:
-            project.guide_decision = "IN_REVIEW"
-            project.group.workflow_stage = "Guide Review"
-        for m in project.group.members:
-            if m.user_id:
-                db.add(Notification(user_id=m.user_id, title="Faculty Guide Review Updated", body=f"Guide marked '{project.title}' as {target.replace('_', ' ')}."))
-        db.add(WorkflowEvent(group_id=project.group.id, project_id=project.id, actor_id=current_user.id, stage="Faculty Review", action=target, comment=payload.review_notes))
 
     elif user_has_role(db, current_user, "PRINCIPAL") and user_has_permission(db, current_user, "projects.publish"):
         if target != ProjectStatus.PUBLISHED.value:
@@ -458,10 +478,226 @@ def review_project(project_id: uuid.UUID, payload: ProjectReviewRequest, current
         if project.status != ProjectStatus.LOCKED:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project must be locked before publish.")
         project.status = ProjectStatus.PUBLISHED
+        audit_action = "PROJECT_PUBLISHED"
 
     else:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot review this project.")
 
-    record_audit(db, actor_id=current_user.id, action="PROJECT_REVIEWED", target_type="project", target_id=str(project.id), old_value={"status": old}, new_value={"status": project.status.value, "notes": payload.review_notes})
+    record_audit(db, actor_id=current_user.id, action=audit_action, target_type="project", target_id=str(project.id), old_value={"status": old}, new_value={"status": project.status.value, "notes": payload.review_notes})
     db.commit()
     return serialize_project(_load_project_or_404(db, project.id))
+
+
+class PublicVisibilityActionIn(BaseModel):
+    action: str = Field(..., pattern="^(PROPOSE|GUIDE_APPROVE|HOD_APPROVE|REJECT)$")
+    reason: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/{project_id}/request-public", response_model=ProjectPublic)
+def request_or_approve_public_visibility(
+    project_id: uuid.UUID,
+    payload: PublicVisibilityActionIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectPublic:
+    project = _load_project_or_404(db, project_id)
+    now = _utcnow()
+    action = payload.action
+    if action == "PROPOSE":
+        _assert_student_leader(db, current_user, project)
+        project.public_request_status = "PENDING_GUIDE"
+        project.public_requested_by = current_user.id
+        project.public_requested_at = now
+        audit_action = "PUBLIC_VISIBILITY_PROPOSED"
+    elif action == "GUIDE_APPROVE":
+        if not project.group or not any(a.faculty_id == current_user.id for a in project.group.guide_allocations):
+            raise HTTPException(status_code=403, detail="Only assigned Faculty Guide can approve public showcase request.")
+        project.public_guide_approved_by = current_user.id
+        project.public_request_status = "PENDING_HOD"
+        audit_action = "PUBLIC_VISIBILITY_GUIDE_APPROVED"
+    elif action == "HOD_APPROVE":
+        if not user_has_role(db, current_user, "HOD") or not project.group:
+            raise HTTPException(status_code=403, detail="Only department HOD can finalize public showcase.")
+        assert_department_scope(db, current_user, project.group.department_id)
+        if not project.public_guide_approved_by:
+            raise HTTPException(status_code=400, detail="Faculty Guide approval is required before HOD approval.")
+        project.public_hod_approved_by = current_user.id
+        project.public_request_status = "APPROVED"
+        project.visibility = "PUBLIC"
+        audit_action = "PUBLIC_VISIBILITY_HOD_APPROVED"
+    else:
+        if not (user_has_role(db, current_user, "HOD", "FACULTY") and project.group):
+            raise HTTPException(status_code=403, detail="Only Guide or HOD can reject public showcase request.")
+        project.public_request_status = "REJECTED"
+        audit_action = "PUBLIC_VISIBILITY_REJECTED"
+
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action=audit_action,
+        target_type="project",
+        target_id=str(project.id),
+        new_value={"public_request_status": project.public_request_status, "reason": payload.reason},
+    )
+    db.commit()
+    return serialize_project(_load_project_or_404(db, project.id))
+
+
+def _serialize_connect_request(db: Session, req: ProjectConnectRequest, viewer: User) -> ProjectConnectRequestOut:
+    proj = db.get(Project, req.project_id)
+    requester = db.get(User, req.requester_id)
+    is_group_member = bool(proj and proj.group and user_belongs_to_group(viewer, proj.group))
+    consents = list(
+        db.scalars(
+            select(ProjectConnectConsent).where(ProjectConnectConsent.connect_request_id == req.id)
+        ).all()
+    )
+    consent_out: list[ProjectConnectConsentOut] = []
+    for c in consents:
+        stu = db.get(User, c.student_id)
+        if is_group_member or c.consented:
+            consent_out.append(
+                ProjectConnectConsentOut(
+                    student_id=c.student_id,
+                    student_name=stu.full_name if stu else "Student",
+                    consented=c.consented,
+                    shared_fields=c.shared_fields or [],
+                    student_email=(stu.email if (c.consented and "email" in (c.shared_fields or []) and stu) else None),
+                    student_phone=(stu.phone if (c.consented and "phone" in (c.shared_fields or []) and stu) else None),
+                    consented_at=c.consented_at,
+                )
+            )
+    return ProjectConnectRequestOut(
+        id=req.id,
+        project_id=req.project_id,
+        project_title=proj.title if proj else "Project",
+        requester_id=req.requester_id,
+        requester_name=requester.full_name if requester else "User",
+        message=req.message,
+        status=req.status,
+        created_at=req.created_at,
+        consents=consent_out,
+    )
+
+
+@router.post("/{project_id}/connect-requests", response_model=ProjectConnectRequestOut, status_code=status.HTTP_201_CREATED)
+def create_connect_request(
+    project_id: uuid.UUID,
+    payload: ProjectConnectCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectConnectRequestOut:
+    project = _load_project_or_404(db, project_id)
+    if (project.visibility or "").upper() != "PUBLIC":
+        raise HTTPException(status_code=403, detail="Connect requests are only allowed on public showcase projects.")
+    req = ProjectConnectRequest(
+        project_id=project.id,
+        requester_id=current_user.id,
+        message=payload.message.strip(),
+        status="PENDING",
+    )
+    db.add(req)
+    db.flush()
+    if project.group:
+        for gm in project.group.members:
+            if gm.user_id:
+                db.add(ProjectConnectConsent(connect_request_id=req.id, student_id=gm.user_id, consented=False, shared_fields=[]))
+                db.add(
+                    Notification(
+                        user_id=gm.user_id,
+                        title=f"New Connect Request: {project.title}",
+                        body=f"{current_user.full_name} wants to connect regarding your public project '{project.title}'. Review and choose whether to share your contact details.",
+                        status=NotificationStatus.UNREAD,
+                    )
+                )
+                u = db.get(User, gm.user_id)
+                if u and u.email:
+                    send_email_notification(
+                        u.email,
+                        f"Prakalp Connect Request: {project.title}",
+                        f"Hello {u.full_name},\n\n{current_user.full_name} sent a connect request on your public project '{project.title}'. You can approve or decline sharing your details in Prakalp.",
+                    )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="PROJECT_CONNECT_REQUEST_CREATED",
+        target_type="project_connect_request",
+        target_id=str(req.id),
+        new_value={"project_id": str(project.id)},
+    )
+    db.commit()
+    db.refresh(req)
+    return _serialize_connect_request(db, req, current_user)
+
+
+@router.get("/connect-requests/my", response_model=list[ProjectConnectRequestOut])
+def list_my_connect_requests(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ProjectConnectRequestOut]:
+    my_group_ids = set(db.scalars(select(GroupMember.group_id).where(GroupMember.user_id == current_user.id)).all())
+    my_project_ids = set(
+        db.scalars(select(Project.id).where(Project.group_id.in_(my_group_ids))).all()
+    ) if my_group_ids else set()
+
+    all_reqs = list(db.scalars(select(ProjectConnectRequest).order_by(ProjectConnectRequest.created_at.desc())).all())
+    relevant = [
+        r for r in all_reqs
+        if r.requester_id == current_user.id or r.project_id in my_project_ids
+    ]
+    return [_serialize_connect_request(db, r, current_user) for r in relevant]
+
+
+@router.post("/connect-requests/{request_id}/consent", response_model=ProjectConnectRequestOut)
+def submit_connect_consent(
+    request_id: uuid.UUID,
+    payload: ProjectConnectConsentRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectConnectRequestOut:
+    req = db.get(ProjectConnectRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=404, detail="Connect request not found.")
+    consent = db.scalar(
+        select(ProjectConnectConsent).where(
+            ProjectConnectConsent.connect_request_id == req.id,
+            ProjectConnectConsent.student_id == current_user.id,
+        )
+    )
+    if not consent:
+        raise HTTPException(status_code=403, detail="Only owning project group members can submit consent.")
+
+    now = _utcnow()
+    consent.consented = payload.consented
+    consent.shared_fields = payload.shared_fields if payload.consented else []
+    consent.consented_at = now
+
+    all_consents = list(
+        db.scalars(select(ProjectConnectConsent).where(ProjectConnectConsent.connect_request_id == req.id)).all()
+    )
+    if any(c.consented for c in all_consents):
+        req.status = "PARTIALLY_APPROVED" if not all(c.consented for c in all_consents) else "APPROVED"
+        requester = db.get(User, req.requester_id)
+        if requester:
+            db.add(
+                Notification(
+                    user_id=requester.id,
+                    title="Connect Request Approved",
+                    body=f"{current_user.full_name} consented to share selected contact details for your connect request.",
+                    status=NotificationStatus.UNREAD,
+                )
+            )
+    else:
+        req.status = "DECLINED"
+
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="PROJECT_CONNECT_CONSENT_RECORDED",
+        target_type="project_connect_request",
+        target_id=str(req.id),
+        new_value={"consented": consent.consented, "shared_fields": consent.shared_fields},
+    )
+    db.commit()
+    db.refresh(req)
+    return _serialize_connect_request(db, req, current_user)

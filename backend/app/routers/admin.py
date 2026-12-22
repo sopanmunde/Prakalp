@@ -8,7 +8,7 @@ import json
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.email_service import send_email_notification
 from app.deps import (
     assert_department_scope,
     get_current_user,
@@ -31,9 +32,14 @@ from app.models import (
     AuditLog,
     Batch,
     Department,
+    Division,
     DuplicateCandidate,
+    EmailOtp,
+    ExportLog,
     FacultyProfile,
     MarksVisibility,
+    PasswordSetupToken,
+    Project,
     Role,
     StudentProfile,
     SystemSetting,
@@ -53,14 +59,21 @@ from app.schemas import (
     BatchPublic,
     BulkUserImportRequest,
     DepartmentCreateRequest,
+    DepartmentGroupSizeRequest,
     DepartmentPublic,
+    DivisionCreateRequest,
+    DivisionPublic,
     DuplicateCandidateOut,
     DuplicateResolveRequest,
+    ExportLogOut,
     FacultyProfileOut,
     FacultyProfileUpdateRequest,
     MarksVisibilityOut,
     MarksVisibilityRequest,
     MarksVisibilityUpdate,
+    RetentionCleanupCandidate,
+    RetentionPreviewOut,
+    RetentionSettingsOut,
     UploadBatchDetailOut,
     UploadBatchOut,
     UploadErrorOut,
@@ -80,23 +93,36 @@ def _get_role_or_400(db: Session, role_name: str) -> Role:
 
 def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = True) -> None:
     role = _get_role_or_400(db, role_name)
+    now = datetime.now(timezone.utc)
     if primary:
         for assignment in db.scalars(
             select(UserRoleAssignment).where(
                 UserRoleAssignment.user_id == user.id,
                 UserRoleAssignment.is_primary.is_(True),
+                UserRoleAssignment.valid_to.is_(None),
             )
         ).all():
             assignment.is_primary = False
+            if assignment.role_id != role.id or assignment.department_id != department_id:
+                assignment.valid_to = now
     existing = db.scalar(
         select(UserRoleAssignment).where(
             UserRoleAssignment.user_id == user.id,
             UserRoleAssignment.role_id == role.id,
             UserRoleAssignment.department_id == department_id,
+            UserRoleAssignment.valid_to.is_(None),
         )
     )
     if not existing:
-        db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=department_id, is_primary=primary))
+        db.add(
+            UserRoleAssignment(
+                user_id=user.id,
+                role_id=role.id,
+                department_id=department_id,
+                is_primary=primary,
+                valid_from=now,
+            )
+        )
     elif primary:
         existing.is_primary = True
 
@@ -237,6 +263,46 @@ def bulk_import_users(
     return [serialize_user(db, u) for u in created]
 
 
+def _issue_password_setup_link(db: Session, user: User) -> tuple[str, bool]:
+    token = secrets.token_urlsafe(24)
+    now = datetime.now(timezone.utc)
+    db.add(
+        PasswordSetupToken(
+            user_id=user.id,
+            token=token,
+            expires_at=now + timedelta(days=2),
+        )
+    )
+    link = f"/set-password?email={user.email}&token={token}"
+    sent = send_email_notification(
+        user.email,
+        "Prakalp Account Created — Set Your Password",
+        f"Hello {user.full_name},\n\nYour Prakalp account has been created. Set your password using this one-time link (valid for 2 days): {link}\nOne-time token: {token}",
+    )
+    return token, sent
+
+
+@router.post("/users/{user_id}/resend-setup-link")
+def resend_password_setup_link(
+    user_id: uuid.UUID,
+    current_user: User = Depends(require_permission("users.manage")),
+    db: Session = Depends(get_db),
+) -> dict:
+    target_user = db.get(User, user_id)
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    token, sent = _issue_password_setup_link(db, target_user)
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="PASSWORD_SETUP_LINK_RESENT",
+        target_type="user",
+        target_id=str(target_user.id),
+    )
+    db.commit()
+    return {"sent": True, "email_dispatched": sent, "dev_token": None if sent else token}
+
+
 @router.patch("/users/{user_id}", response_model=UserPublic)
 def update_user(
     user_id: uuid.UUID,
@@ -261,6 +327,17 @@ def update_user(
             target_user.status = UserStatus(payload.status)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid status.")
+        if target_user.status in {UserStatus.REJECTED, UserStatus.SUSPENDED}:
+            target_user.is_active = False
+            now = datetime.now(timezone.utc)
+            for assignment in db.scalars(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == target_user.id,
+                    UserRoleAssignment.valid_to.is_(None),
+                )
+            ).all():
+                assignment.valid_to = now
+                assignment.is_primary = False
     if payload.department_id is not None:
         target_user.department_id = payload.department_id
     if payload.role is not None:
@@ -317,6 +394,92 @@ def create_department(
     db.commit()
     db.refresh(dept)
     return DepartmentPublic.model_validate(dept)
+
+
+@router.patch("/departments/{dept_id}/group-size", response_model=DepartmentPublic)
+def update_department_group_size(
+    dept_id: uuid.UUID,
+    payload: DepartmentGroupSizeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DepartmentPublic:
+    if not (user_has_role(db, current_user, "HOD") or user_has_role(db, current_user, "ADMIN")):
+        raise HTTPException(status_code=403, detail="Only HOD or Admin can update department group size limits.")
+    if user_has_role(db, current_user, "HOD") and not user_has_role(db, current_user, "ADMIN"):
+        assert_department_scope(db, current_user, dept_id)
+    if payload.min_group_size > payload.max_group_size:
+        raise HTTPException(status_code=400, detail="min_group_size cannot exceed max_group_size.")
+    dept = db.get(Department, dept_id)
+    if not dept:
+        raise HTTPException(status_code=404, detail="Department not found.")
+    old = {"min_group_size": dept.min_group_size, "max_group_size": dept.max_group_size}
+    dept.min_group_size = payload.min_group_size
+    dept.max_group_size = payload.max_group_size
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="DEPARTMENT_GROUP_SIZE_UPDATED",
+        target_type="department",
+        target_id=str(dept.id),
+        old_value=old,
+        new_value={"min_group_size": dept.min_group_size, "max_group_size": dept.max_group_size},
+    )
+    db.commit()
+    db.refresh(dept)
+    return DepartmentPublic.model_validate(dept)
+
+
+@router.get("/divisions", response_model=list[DivisionPublic])
+def list_divisions(
+    batch_id: uuid.UUID | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[DivisionPublic]:
+    stmt = select(Division).order_by(Division.name.asc())
+    if batch_id:
+        stmt = stmt.where(Division.batch_id == batch_id)
+    rows = list(db.scalars(stmt).all())
+    scoped = get_scoped_department_ids(db, current_user)
+    if scoped is not None:
+        batch_ids = {b.id for b in db.scalars(select(Batch).where(Batch.department_id.in_(scoped))).all()}
+        rows = [r for r in rows if r.batch_id in batch_ids]
+    return [DivisionPublic.model_validate(r) for r in rows]
+
+
+@router.post("/divisions", response_model=DivisionPublic, status_code=status.HTTP_201_CREATED)
+def create_division(
+    payload: DivisionCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DivisionPublic:
+    if not (
+        user_has_role(db, current_user, "ADMIN")
+        or user_has_role(db, current_user, "HOD")
+        or user_has_role(db, current_user, "COORDINATOR")
+    ):
+        raise HTTPException(status_code=403, detail="Insufficient permissions to create divisions.")
+    batch = db.get(Batch, payload.batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found.")
+    assert_department_scope(db, current_user, batch.department_id)
+    name = payload.name.strip().upper()
+    existing = db.scalar(select(Division).where(Division.batch_id == batch.id, Division.name == name))
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Division {name} already exists in this batch.")
+    div = Division(batch_id=batch.id, name=name)
+    db.add(div)
+    db.flush()
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="DIVISION_CREATED",
+        target_type="division",
+        target_id=str(div.id),
+        new_value={"batch_id": str(batch.id), "name": name},
+    )
+    db.commit()
+    db.refresh(div)
+    return DivisionPublic.model_validate(div)
 
 
 @router.get("/academic-years", response_model=list[AcademicYearPublic])
@@ -575,7 +738,7 @@ def list_marks_visibility(
 @router.post("/marks-visibility/request", response_model=MarksVisibilityOut, status_code=status.HTTP_201_CREATED)
 def request_marks_visibility(
     payload: MarksVisibilityRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permission("marks.read")),
     db: Session = Depends(get_db),
 ) -> MarksVisibilityOut:
     if not user_has_role(db, current_user, "HOD") and not user_has_role(db, current_user, "ADMIN"):
@@ -694,15 +857,12 @@ async def preview_erp_import(
     db: Session = Depends(get_db),
 ) -> UploadBatchDetailOut:
     fname = file.filename or "erp_import.csv"
-    if not fname.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Please upload a valid .csv ERP export file.")
+    lower_name = fname.lower()
+    if not (lower_name.endswith(".csv") or lower_name.endswith(".xlsx") or lower_name.endswith(".xlsm")):
+        raise HTTPException(status_code=400, detail="Please upload a valid .csv or .xlsx ERP export file.")
     raw_bytes = await file.read()
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Import file exceeds 5 MB limit.")
-    try:
-        text_content = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text_content = raw_bytes.decode("latin-1")
 
     mapping: dict[str, str] = {}
     if column_mapping_json:
@@ -711,10 +871,37 @@ async def preview_erp_import(
         except json.JSONDecodeError:
             raise HTTPException(status_code=400, detail="Invalid column_mapping_json.")
 
-    reader = csv.DictReader(io.StringIO(text_content))
-    rows = list(reader)
+    rows: list[dict[str, str]] = []
+    if lower_name.endswith(".csv"):
+        try:
+            text_content = raw_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text_content = raw_bytes.decode("latin-1")
+        reader = csv.DictReader(io.StringIO(text_content))
+        rows = list(reader)
+    else:
+        import openpyxl
+
+        wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), read_only=True, data_only=True)
+        ws = wb.active
+        iter_rows = ws.iter_rows(values_only=True)
+        try:
+            headers = [str(h or "").strip() for h in next(iter_rows)]
+        except StopIteration:
+            headers = []
+        for vals in iter_rows:
+            if not any(v is not None and str(v).strip() != "" for v in vals):
+                continue
+            rows.append(
+                {
+                    headers[i]: ("" if i >= len(vals) or vals[i] is None else str(vals[i]).strip())
+                    for i in range(len(headers))
+                    if headers[i]
+                }
+            )
+
     if not rows:
-        raise HTTPException(status_code=400, detail="CSV file contains no data rows.")
+        raise HTTPException(status_code=400, detail="ERP file contains no data rows.")
 
     depts = list(db.scalars(select(Department)).all())
     dept_by_code = {d.code.strip().lower(): d for d in depts}
@@ -790,9 +977,17 @@ async def preview_erp_import(
             matched_user = db.get(User, sp.user_id)
             match_reasons.append("Same Roll Number in department")
         elif full_name.strip().lower() in users_by_name:
-            # Name matches, but email/roll differs -> flag as potential duplicate for manual Admin review (never auto-merge!)
-            matched_user = users_by_name[full_name.strip().lower()][0]
-            match_reasons.append("Name matches existing user with different email/roll (requires manual review)")
+            incoming_phone = (row.get("phone") or row.get("mobile") or "").strip()
+            for candidate_u in users_by_name[full_name.strip().lower()]:
+                same_dept = dept is not None and candidate_u.department_id == dept.id
+                same_phone = bool(incoming_phone and candidate_u.phone and incoming_phone == candidate_u.phone.strip())
+                if same_dept and same_phone:
+                    matched_user = candidate_u
+                    match_reasons.append("Strict non-ID profile match (name, department, and phone match even with different ID/email)")
+                    break
+            if not matched_user:
+                matched_user = users_by_name[full_name.strip().lower()][0]
+                match_reasons.append("Name matches existing user with different email/roll (requires manual review)")
 
         if matched_user:
             dup_count += 1
@@ -986,6 +1181,7 @@ def confirm_erp_import(
         )
         db.add(user)
         db.flush()
+        _issue_password_setup_link(db, user)
         db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=dept_id, academic_year_id=batch.academic_year_id, is_primary=True))
         if batch.import_type == "STUDENT":
             db.add(
@@ -1054,3 +1250,162 @@ def confirm_erp_import(
     db.commit()
     db.refresh(batch)
     return UploadBatchOut.model_validate(batch)
+
+
+_RETENTION_DEFAULTS = {
+    "retention_marks_years": 0,
+    "retention_audit_years": 10,
+    "retention_approved_pdf_years": 5,
+    "retention_unselected_pdf_years": 2,
+}
+
+
+def _load_retention_settings(db: Session) -> RetentionSettingsOut:
+    values = dict(_RETENTION_DEFAULTS)
+    for key in _RETENTION_DEFAULTS:
+        row = db.scalar(select(SystemSetting).where(SystemSetting.key == key))
+        if row and row.value is not None:
+            try:
+                values[key] = int(row.value.get("years", values[key]))
+            except (TypeError, ValueError):
+                pass
+    return RetentionSettingsOut(
+        marks_retention_years=values["retention_marks_years"],
+        audit_log_retention_years=values["retention_audit_years"],
+        approved_pdf_retention_years=values["retention_approved_pdf_years"],
+        unselected_pdf_retention_years=values["retention_unselected_pdf_years"],
+    )
+
+
+@router.get("/export-logs", response_model=list[ExportLogOut])
+def list_export_logs(
+    limit: int = 100,
+    current_user: User = Depends(require_permission("audit.read")),
+    db: Session = Depends(get_db),
+) -> list[ExportLogOut]:
+    rows = list(db.scalars(select(ExportLog).order_by(ExportLog.created_at.desc()).limit(min(max(limit, 1), 200))).all())
+    return [ExportLogOut.model_validate(r) for r in rows]
+
+
+@router.get("/retention/settings", response_model=RetentionSettingsOut)
+def get_retention_settings(
+    current_user: User = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+) -> RetentionSettingsOut:
+    return _load_retention_settings(db)
+
+
+@router.put("/retention/settings", response_model=RetentionSettingsOut)
+def update_retention_settings(
+    payload: RetentionSettingsOut,
+    current_user: User = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+) -> RetentionSettingsOut:
+    mapping = {
+        "retention_marks_years": payload.marks_retention_years,
+        "retention_audit_years": payload.audit_log_retention_years,
+        "retention_approved_pdf_years": payload.approved_pdf_retention_years,
+        "retention_unselected_pdf_years": payload.unselected_pdf_retention_years,
+    }
+    now = datetime.now(timezone.utc)
+    for k, years in mapping.items():
+        row = db.scalar(select(SystemSetting).where(SystemSetting.key == k))
+        if not row:
+            db.add(SystemSetting(key=k, value={"years": years}, updated_by=current_user.id, updated_at=now))
+        else:
+            row.value = {"years": years}
+            row.updated_by = current_user.id
+            row.updated_at = now
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="RETENTION_SETTINGS_UPDATED",
+        target_type="system_setting",
+        target_id="retention",
+        new_value=mapping,
+    )
+    db.commit()
+    return _load_retention_settings(db)
+
+
+def _find_retention_candidates(db: Session, settings: RetentionSettingsOut) -> list[RetentionCleanupCandidate]:
+    now = datetime.now(timezone.utc)
+    candidates: list[RetentionCleanupCandidate] = []
+    if settings.audit_log_retention_years > 0:
+        cutoff = now - timedelta(days=365 * settings.audit_log_retention_years)
+        old_audits = list(db.scalars(select(AuditLog).where(AuditLog.created_at < cutoff)).all())
+        for a in old_audits:
+            created = a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)
+            candidates.append(
+                RetentionCleanupCandidate(
+                    item_type="AUDIT_LOG",
+                    item_id=str(a.id),
+                    label=f"{a.action} ({a.target_type})",
+                    created_at=a.created_at,
+                    age_days=max(0, (now - created).days),
+                )
+            )
+    projects = list(db.scalars(select(Project).where(Project.pdf_file_path.is_not(None))).all())
+    for proj in projects:
+        is_approved = proj.status.value in {"APPROVED", "LOCKED", "PUBLISHED"}
+        years = settings.approved_pdf_retention_years if is_approved else settings.unselected_pdf_retention_years
+        if years > 0:
+            cutoff = now - timedelta(days=365 * years)
+            ref_dt = proj.pdf_uploaded_at or proj.created_at
+            created = ref_dt if ref_dt.tzinfo else ref_dt.replace(tzinfo=timezone.utc)
+            if created < cutoff:
+                candidates.append(
+                    RetentionCleanupCandidate(
+                        item_type="APPROVED_PDF" if is_approved else "UNSELECTED_PDF",
+                        item_id=str(proj.id),
+                        label=proj.pdf_file_name or proj.title,
+                        created_at=ref_dt,
+                        age_days=max(0, (now - created).days),
+                    )
+                )
+    return candidates
+
+
+@router.get("/retention/preview", response_model=RetentionPreviewOut)
+def preview_retention_cleanup(
+    current_user: User = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+) -> RetentionPreviewOut:
+    settings = _load_retention_settings(db)
+    candidates = _find_retention_candidates(db, settings)
+    return RetentionPreviewOut(settings=settings, total_candidates=len(candidates), candidates=candidates)
+
+
+@router.post("/retention/execute")
+def execute_retention_cleanup(
+    current_user: User = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+) -> dict:
+    settings = _load_retention_settings(db)
+    candidates = _find_retention_candidates(db, settings)
+    deleted_audits = 0
+    deleted_files = 0
+    for c in candidates:
+        uid = uuid.UUID(c.item_id)
+        if c.item_type == "AUDIT_LOG":
+            row = db.get(AuditLog, uid)
+            if row:
+                db.delete(row)
+                deleted_audits += 1
+        elif c.item_type in {"APPROVED_PDF", "UNSELECTED_PDF"}:
+            proj = db.get(Project, uid)
+            if proj and proj.pdf_file_path:
+                proj.pdf_file_path = None
+                proj.pdf_file_name = None
+                proj.pdf_uploaded_at = None
+                deleted_files += 1
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="RETENTION_CLEANUP_EXECUTED",
+        target_type="retention",
+        target_id="manual_cleanup",
+        new_value={"deleted_audits": deleted_audits, "deleted_files": deleted_files},
+    )
+    db.commit()
+    return {"deleted_audits": deleted_audits, "deleted_files": deleted_files}

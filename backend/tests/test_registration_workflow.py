@@ -159,7 +159,7 @@ def test_proposals_pdfs_visibility_deadlines_and_approval_flow(client: TestClien
 
     fac1 = next(g["id"] for g in guides if g["email"] == "faculty@prakalp.edu")
     fac2 = next(g["id"] for g in guides if g["email"] == "faculty2@prakalp.edu")
-    assert client.post(f"/api/v1/groups/{group_id}/guide", headers=coord, json={"faculty_id": fac1}).status_code == 200
+    assert client.post(f"/api/v1/groups/{group_id}/guide", headers=coord, json={"faculty_id": fac1, "reason": "Initial guide allocation"}).status_code == 200
     # Reassigning to fac2 without reason fails; with reason succeeds; then reassign back to fac1
     assert client.post(f"/api/v1/groups/{group_id}/guide", headers=coord, json={"faculty_id": fac2}).status_code == 400
     assert client.post(f"/api/v1/groups/{group_id}/guide", headers=coord, json={"faculty_id": fac2, "reason": "Workload balancing"}).status_code == 200

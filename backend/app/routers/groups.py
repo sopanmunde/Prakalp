@@ -12,12 +12,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
+from app.email_service import send_email_notification
 from app.deps import (
     assert_department_scope,
     get_current_user,
     get_scoped_department_ids,
     record_audit,
     require_permission,
+    require_roles,
     serialize_group,
     user_belongs_to_group,
     user_has_role,
@@ -124,6 +126,9 @@ def _get_proposal_config(db: Session) -> dict:
 
 def _notify_user(db: Session, user_id: uuid.UUID, title: str, body: str) -> None:
     db.add(Notification(user_id=user_id, title=title, body=body))
+    u = db.get(User, user_id)
+    if u and u.email:
+        send_email_notification(u.email, title, f"Hello {u.full_name},\n\n{body}")
 
 
 def _notify_group_members(db: Session, group: Group, title: str, body: str) -> None:
@@ -281,6 +286,23 @@ def list_eligible_students(
     return out
 
 
+@router.get("/unassigned-students", response_model=list[EligibleStudentOut])
+def list_unassigned_students(
+    department_id: uuid.UUID | None = None,
+    q: str | None = None,
+    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[EligibleStudentOut]:
+    scoped = get_scoped_department_ids(db, current_user)
+    target_dept = department_id
+    if scoped is not None:
+        if target_dept is not None and target_dept not in scoped:
+            raise HTTPException(status_code=403, detail="Department out of scope.")
+        if target_dept is None and scoped:
+            target_dept = next(iter(scoped))
+    return list_eligible_students(q=q, department_id=target_dept, current_user=current_user, db=db)
+
+
 @router.get("/faculty-guides", response_model=list[FacultyGuideOut])
 def list_faculty_guides(
     department_id: uuid.UUID | None = None,
@@ -333,6 +355,23 @@ def list_faculty_guides(
             )
         )
     return out
+
+
+@router.get("/unassigned-students", response_model=list[EligibleStudentOut])
+def list_unassigned_students(
+    department_id: uuid.UUID | None = None,
+    q: str | None = None,
+    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[EligibleStudentOut]:
+    scoped = get_scoped_department_ids(db, current_user)
+    target_dept = department_id
+    if scoped is not None:
+        if target_dept is not None and target_dept not in scoped:
+            raise HTTPException(status_code=403, detail="Department out of scope.")
+        if target_dept is None and scoped:
+            target_dept = next(iter(scoped))
+    return list_eligible_students(q=q, department_id=target_dept, current_user=current_user, db=db)
 
 
 @router.post("/auto-assign-suggest", response_model=list[GuideAutoAssignSuggestionOut])
@@ -460,8 +499,14 @@ def list_groups(q: str | None = None, limit: int = 50, offset: int = 0, current_
     scoped_ids = get_scoped_department_ids(db, current_user)
     if scoped_ids is None:
         visible = groups
-    elif user_has_role(db, current_user, "HOD", "COORDINATOR"):
+    elif user_has_role(db, current_user, "HOD"):
         visible = [g for g in groups if g.department_id in scoped_ids]
+    elif user_has_role(db, current_user, "COORDINATOR"):
+        coord_batch_ids = set(db.scalars(select(Batch.id).where(Batch.coordinator_id == current_user.id)).all())
+        visible = [
+            g for g in groups
+            if g.department_id in scoped_ids and (not coord_batch_ids or g.batch_id is None or g.batch_id in coord_batch_ids)
+        ]
     elif user_has_role(db, current_user, "FACULTY"):
         visible = [g for g in groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
@@ -499,6 +544,12 @@ def create_group(payload: GroupCreateRequest, current_user: User = Depends(requi
         if batch.department_id != dept_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Batch does not belong to the group department.")
 
+    dept = db.get(Department, dept_id)
+    effective_max_members = payload.max_members
+    if dept:
+        if payload.max_members < dept.min_group_size or payload.max_members > dept.max_group_size:
+            effective_max_members = dept.max_group_size
+
     group = Group(
         name=payload.name.strip(),
         group_number=payload.group_number.strip() if payload.group_number else None,
@@ -510,7 +561,7 @@ def create_group(payload: GroupCreateRequest, current_user: User = Depends(requi
         class_name=payload.class_name,
         semester=payload.semester,
         section=payload.section,
-        max_members=payload.max_members,
+        max_members=effective_max_members,
         leader_id=current_user.id if is_student else None,
         status=GroupStatus.DRAFT,
         workflow_stage="Draft",
@@ -801,8 +852,27 @@ def assign_guide(group_id: uuid.UUID, payload: AssignMentorRequest, current_user
     existing_allocations = list(db.scalars(select(GuideAllocation).where(GuideAllocation.group_id == group.id)).all())
     current_primary = next((a for a in existing_allocations if a.is_primary), None)
     is_reassignment = current_primary is not None and current_primary.faculty_id != faculty.id
-    if is_reassignment and (not payload.reason or not payload.reason.strip()):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A mandatory reason is required when reassigning a Faculty Guide.")
+    if payload.is_primary and (current_primary is None or current_primary.faculty_id != faculty.id):
+        fac_profile = db.scalar(select(FacultyProfile).where(FacultyProfile.user_id == faculty.id))
+        max_groups = int(fac_profile.max_groups) if fac_profile else 4
+        current_load = db.scalar(
+            select(func.count(GuideAllocation.id)).where(
+                GuideAllocation.faculty_id == faculty.id,
+                GuideAllocation.is_primary.is_(True),
+            )
+        ) or 0
+        if current_load >= max_groups:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{faculty.full_name} has reached the maximum guide capacity ({max_groups} groups).",
+            )
+    pref_first = next((gp for gp in group.guide_preferences if gp.preference_order == 1), None)
+    is_non_first_pref = bool(group.guide_preferences) and (pref_first is None or pref_first.faculty_id != faculty.id)
+    if (is_reassignment or is_non_first_pref) and (not payload.reason or not payload.reason.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A mandatory reason is required when assigning a guide outside the group's 1st preference or reassigning a guide.",
+        )
 
     if payload.is_primary:
         for allocation in existing_allocations:

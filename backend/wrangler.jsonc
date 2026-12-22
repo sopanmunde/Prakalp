@@ -1,0 +1,39 @@
+﻿{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prakalp-backend",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_ENV": "production",
+    "CORS_ORIGINS": "https://REPLACE_WITH_VERCEL_DOMAIN.vercel.app",
+    "JWT_ALGORITHM": "HS256",
+    "JWT_EXPIRE_MINUTES": "1440",
+    "AUTO_INIT_DB": "false",
+    "AUTO_SEED_DEMO": "false"
+  },
+  "containers": [
+    {
+      "name": "prakalp-api",
+      "class_name": "BackendContainer",
+      "image": "./Dockerfile",
+      "instance_type": "basic",
+      "max_instances": 3
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BACKEND",
+        "class_name": "BackendContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["BackendContainer"]
+    }
+  ]
+}

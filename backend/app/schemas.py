@@ -40,6 +40,19 @@ class RegisterStudentRequest(BaseModel):
     department_id: uuid.UUID | None = None
     roll_number: str | None = Field(default=None, max_length=64)
     phone: str | None = Field(default=None, max_length=32)
+    otp_code: str | None = Field(default=None, max_length=12)
+    verify_with_roster: bool = False
+
+
+class SendOtpRequest(BaseModel):
+    email: EmailStr
+    purpose: str = Field(default="REGISTER", pattern="^(REGISTER|LOGIN)$")
+
+
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=12)
+    purpose: str = Field(default="REGISTER", pattern="^(REGISTER|LOGIN)$")
 
 
 class RequestElevatedAccountRequest(BaseModel):
@@ -54,6 +67,16 @@ class RequestElevatedAccountRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    selected_role: str | None = None
+    require_role_choice: bool = False
+    otp_code: str | None = Field(default=None, max_length=12)
+    require_2fa: bool = False
+
+
+class SetPasswordRequest(BaseModel):
+    email: EmailStr
+    token: str = Field(min_length=6, max_length=64)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class AdminCreateUserRequest(BaseModel):
@@ -85,6 +108,29 @@ class DepartmentPublic(BaseModel):
     id: uuid.UUID
     name: str
     code: str
+    min_group_size: int = 1
+    max_group_size: int = 4
+    created_at: datetime
+
+
+class DepartmentGroupSizeRequest(BaseModel):
+    min_group_size: int = Field(ge=1, le=6)
+    max_group_size: int = Field(ge=1, le=8)
+
+
+class DivisionCreateRequest(BaseModel):
+    department_id: uuid.UUID
+    batch_id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=16)
+
+
+class DivisionPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    department_id: uuid.UUID
+    batch_id: uuid.UUID | None = None
+    name: str
+    department_name: str | None = None
     created_at: datetime
 
 
@@ -547,3 +593,55 @@ class ExportLogOut(BaseModel):
     file_format: str
     record_count: int
     created_at: datetime
+
+
+class ProjectConnectCreateRequest(BaseModel):
+    requester_name: str = Field(min_length=2, max_length=160)
+    requester_email: EmailStr
+    message: str = Field(min_length=5, max_length=2000)
+
+
+class ProjectConnectConsentRequest(BaseModel):
+    consented: bool
+    shared_fields: list[str] = Field(default_factory=list)
+
+
+class ProjectConnectConsentOut(BaseModel):
+    student_id: uuid.UUID
+    student_name: str
+    consented: bool
+    shared_fields: list[str] = Field(default_factory=list)
+    consented_at: datetime | None = None
+
+
+class ProjectConnectRequestOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    project_title: str
+    requester_name: str
+    requester_email: str
+    message: str
+    status: str
+    created_at: datetime
+    consents: list[ProjectConnectConsentOut] = Field(default_factory=list)
+
+
+class RetentionSettingsOut(BaseModel):
+    marks_retention_years: int = 0
+    audit_log_retention_years: int = 10
+    approved_pdf_retention_years: int = 5
+    unselected_pdf_retention_years: int = 2
+
+
+class RetentionCleanupCandidate(BaseModel):
+    item_type: str
+    item_id: str
+    label: str
+    created_at: datetime
+    age_days: int
+
+
+class RetentionPreviewOut(BaseModel):
+    settings: RetentionSettingsOut
+    candidates: list[RetentionCleanupCandidate] = Field(default_factory=list)
+    total_candidates: int = 0

@@ -200,7 +200,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 
-export interface DepartmentDto { id: string; name: string; code: string; created_at: string }
+export interface DepartmentDto {
+  id: string;
+  name: string;
+  code: string;
+  min_group_size?: number;
+  max_group_size?: number;
+  created_at?: string;
+}
 export interface AcademicYearDto { id: string; name: string; is_active: boolean; created_at: string }
 export interface BatchDto { id: string; department_id: string; academic_year_id: string; name: string; semester?: string | null; created_at: string }
 
@@ -817,6 +824,161 @@ export const cpmsApi = {
     }),
   changePassword: (payload: { current_password: string; new_password: string }) =>
     apiFetch<{ message: string }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  sendOtp: (payload: { email: string; purpose?: "REGISTER" | "LOGIN" }) =>
+    apiFetch<{ message: string; expires_in_minutes: number; dev_otp?: string }>("/auth/send-otp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  verifyOtp: (payload: { email: string; otp_code: string; purpose?: "REGISTER" | "LOGIN" }) =>
+    apiFetch<{ verified: boolean }>("/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  setPassword: (payload: { email: string; token: string; new_password: string }) =>
+    apiFetch<{ message: string }>("/auth/set-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resendSetupLink: (userId: string) =>
+    apiFetch<{ sent: boolean; email_dispatched: boolean; dev_token?: string | null }>(`/admin/users/${userId}/resend-setup-link`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  updateDepartmentGroupSize: (deptId: string, payload: { min_group_size: number; max_group_size: number }) =>
+    apiFetch<{ id: string; min_group_size: number; max_group_size: number }>(`/admin/departments/${deptId}/group-size`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  listDivisions: (batchId?: string) =>
+    apiFetch<{ id: string; batch_id: string; name: string; created_at: string }[]>(
+      `/admin/divisions${batchId ? `?batch_id=${encodeURIComponent(batchId)}` : ""}`
+    ),
+  createDivision: (payload: { batch_id: string; name: string }) =>
+    apiFetch<{ id: string; batch_id: string; name: string; created_at: string }>("/admin/divisions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listExportLogs: () =>
+    apiFetch<{ id: string; user_id: string; export_type: string; file_format: string; record_count: number; created_at: string }[]>(
+      "/admin/export-logs"
+    ),
+  getRetentionSettings: () =>
+    apiFetch<{
+      marks_retention_years: number;
+      audit_log_retention_years: number;
+      approved_pdf_retention_years: number;
+      unselected_pdf_retention_years: number;
+    }>("/admin/retention/settings"),
+  updateRetentionSettings: (payload: {
+    marks_retention_years: number;
+    audit_log_retention_years: number;
+    approved_pdf_retention_years: number;
+    unselected_pdf_retention_years: number;
+  }) =>
+    apiFetch<{
+      marks_retention_years: number;
+      audit_log_retention_years: number;
+      approved_pdf_retention_years: number;
+      unselected_pdf_retention_years: number;
+    }>("/admin/retention/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  previewRetentionCleanup: () =>
+    apiFetch<{
+      settings: {
+        marks_retention_years: number;
+        audit_log_retention_years: number;
+        approved_pdf_retention_years: number;
+        unselected_pdf_retention_years: number;
+      };
+      total_candidates: number;
+      candidates: { item_type: string; item_id: string; label: string; created_at: string; age_days: number }[];
+    }>("/admin/retention/preview"),
+  executeRetentionCleanup: () =>
+    apiFetch<{ deleted_audits: number; deleted_files: number }>("/admin/retention/execute", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  listHodPendingAccounts: () => apiFetch<UserDto[]>("/workspace/hod/pending-accounts"),
+  decideHodPendingAccount: (userId: string, payload: { decision: "APPROVE" | "REJECT"; reason?: string }) =>
+    apiFetch<UserDto>(`/workspace/hod/accounts/${userId}/decision`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  addLateStudent: (payload: {
+    full_name: string;
+    email: string;
+    roll_number: string;
+    department_id?: string;
+    batch_id?: string;
+    semester?: number;
+    section?: string;
+    phone?: string;
+  }) =>
+    apiFetch<UserDto>("/workspace/late-student", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  checkOverdueMilestones: () =>
+    apiFetch<{ overdue_milestones: number; notifications_sent: number }>("/workspace/milestones/check-overdue", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  listUnassignedStudents: (departmentId?: string) =>
+    apiFetch<
+      {
+        user_id: string;
+        full_name: string;
+        email: string;
+        roll_number: string;
+        department_id?: string | null;
+        department_name?: string | null;
+        class_name?: string | null;
+        semester?: number | null;
+        section?: string | null;
+      }[]
+    >(`/groups/unassigned-students${departmentId ? `?department_id=${encodeURIComponent(departmentId)}` : ""}`),
+  requestPublicVisibility: (
+    projectId: string,
+    payload: { action: "PROPOSE" | "GUIDE_APPROVE" | "HOD_APPROVE" | "REJECT"; reason?: string }
+  ) =>
+    apiFetch<ProjectDto>(`/projects/${projectId}/request-public`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createConnectRequest: (projectId: string, message: string) =>
+    apiFetch<{ id: string; project_id: string; status: string }>(`/projects/${projectId}/connect-requests`, {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
+  listMyConnectRequests: () =>
+    apiFetch<
+      {
+        id: string;
+        project_id: string;
+        project_title: string;
+        requester_id: string;
+        requester_name: string;
+        message: string;
+        status: string;
+        created_at: string;
+        consents: {
+          student_id: string;
+          student_name: string;
+          consented: boolean;
+          shared_fields: string[];
+          student_email?: string | null;
+          student_phone?: string | null;
+          consented_at?: string | null;
+        }[];
+      }[]
+    >("/projects/connect-requests/my"),
+  submitConnectConsent: (requestId: string, payload: { consented: boolean; shared_fields: string[] }) =>
+    apiFetch<{ id: string; status: string }>(`/projects/connect-requests/${requestId}/consent`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),

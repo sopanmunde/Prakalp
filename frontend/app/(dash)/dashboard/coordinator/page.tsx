@@ -32,6 +32,7 @@ import {
   ReviewsSchedulePanel,
 } from "@/components/dashboard/services/academic-workflow-panels";
 import { AnnouncementsPanel } from "@/components/dashboard/services/announcements-panel";
+import { CoordinatorToolsPanel } from "@/components/dashboard/services/coordinator-tools-panel";
 import { PrincipalQueriesPanel } from "@/components/dashboard/services/principal-queries-panel";
 import {
   apiFetch,
@@ -232,6 +233,7 @@ function CoordinatorDashboardInner() {
 
       {(activeView === "groups" || activeView === "guide-allocation") && (
         <div className="space-y-4">
+          <CoordinatorToolsPanel />
           <CoordinatorGroupsPanel
             groups={groups}
             facultyGuides={facultyGuides}

@@ -64,18 +64,9 @@ import {
   type NotificationDto,
   type WorkspaceOverviewDto,
 } from "@/lib/backend-client";
-import { hasAnyRole, type UserRole } from "@/lib/rbac";
+import { hasAnyRole } from "@/lib/rbac";
 import { getMenuConfigForPath } from "@/lib/role-menus";
 import { cn } from "@/lib/utils";
-
-const PORTAL_TARGETS: { label: string; href: string; roles: UserRole[] }[] = [
-  { label: "Admin Control", href: "/dashboard/admin", roles: ["ADMIN"] },
-  { label: "Principal Overview", href: "/dashboard/principal", roles: ["ADMIN", "PRINCIPAL"] },
-  { label: "HOD Console", href: "/dashboard/hod", roles: ["ADMIN", "HOD"] },
-  { label: "Coordinator Ops", href: "/dashboard/coordinator", roles: ["ADMIN", "HOD", "COORDINATOR"] },
-  { label: "Faculty Workspace", href: "/dashboard/mentor", roles: ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY"] },
-  { label: "Student Workspace", href: "/dashboard/student", roles: ["ADMIN", "STUDENT"] },
-];
 
 export function DashboardHeader() {
   const pathname = usePathname();
@@ -130,7 +121,6 @@ export function DashboardHeader() {
 
   const unreadCount = notifications.filter((n) => n.status === "UNREAD").length;
   const displayName = overview?.full_name ?? session?.user?.name ?? "User";
-  const switchablePortals = PORTAL_TARGETS.filter((p) => hasAnyRole(roles, p.roles));
 
   async function handleMarkRead(id: string) {
     try {
@@ -239,7 +229,14 @@ export function DashboardHeader() {
                           >
                             <ItemContent>
                               <ItemTitle className="w-full justify-between text-xs">
-                                <span className="truncate">{n.title}</span>
+                                <span className="flex items-center gap-1.5 truncate">
+                                  <span className="truncate">{n.title}</span>
+                                  {n.title.toLowerCase().includes("overdue") && (
+                                    <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                                      Overdue
+                                    </Badge>
+                                  )}
+                                </span>
                                 {n.status === "UNREAD" && (
                                   <span className="size-2 shrink-0 rounded-full bg-primary" />
                                 )}
@@ -330,19 +327,6 @@ export function DashboardHeader() {
               );
             })}
           </CommandGroup>
-          {switchablePortals.length > 1 && (
-            <>
-              <CommandSeparator />
-              <CommandGroup heading="Switch Portal">
-                {switchablePortals.map((portal) => (
-                  <CommandItem key={portal.href} onSelect={() => navigateTo(portal.href)}>
-                    <ShieldCheck className="size-4" />
-                    <span>{portal.label}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </>
-          )}
           <CommandSeparator />
           <CommandGroup heading="Quick Actions">
             {hasAnyRole(roles, ["STUDENT", "ADMIN"]) && (

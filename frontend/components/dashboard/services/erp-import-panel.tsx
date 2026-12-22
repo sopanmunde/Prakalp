@@ -176,7 +176,7 @@ export function ErpImportWorkflowPanel({
               ERP Student & Faculty Data Import
             </CardTitle>
             <CardDescription>
-              Upload ERP-exported CSV files, inspect row validation and non-name-only duplicate matches, and confirm database commit.
+              Upload ERP-exported CSV or Excel (.xlsx) files, inspect row validation and non-ID duplicate matches, and confirm database commit.
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -234,9 +234,9 @@ export function ErpImportWorkflowPanel({
               </Select>
             </Field>
             <Field>
-              <FieldLabel>ERP CSV File</FieldLabel>
+              <FieldLabel>ERP File (.csv / .xlsx)</FieldLabel>
               <FilePickerButton
-                accept=".csv"
+                accept=".csv,.xlsx,.xlsm"
                 fileName={file?.name}
                 fileSize={file?.size}
                 onFileSelect={setFile}

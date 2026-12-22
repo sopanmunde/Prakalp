@@ -69,6 +69,20 @@ bun run dev
 ```
 Open `http://localhost:3000`.
 
+## Hosting PostgreSQL on Supabase
+
+Supabase provides a standard PostgreSQL database; no Supabase client or RLS setup is required because the backend connects directly with SQLAlchemy/psycopg.
+
+1. Create a Supabase project and copy its **Session Pooler** URI from *Project Settings → Database → Connection string* (IPv4-compatible, works on networks without IPv6).
+2. Set `DATABASE_URL` in the root `.env` to that URI with `?sslmode=require` appended (replace `<YOUR_DB_PASSWORD>` in the pre-filled Supabase URL; percent-encode special characters in the password). The `postgresql://` scheme is auto-normalized to `postgresql+psycopg://`.
+3. Apply the schema from a machine that can reach Supabase:
+   ```bash
+   uv run --directory backend alembic upgrade head
+   ```
+   Use Session Pooler (port `5432`) for migrations, not the Transaction Pooler (port `6543`).
+4. For production set `APP_ENV=production`, a strong `JWT_SECRET` (>=32 chars), `AUTO_INIT_DB=false`, `AUTO_SEED_DEMO=false`, and update `CORS_ORIGINS`, `AUTH_URL`, `FASTAPI_URL`, and `NEXT_PUBLIC_API_URL` to your deployed origins. Copy `.env` to `frontend/.env`.
+5. Optionally seed roles/settings (without demo data) via `backend/app/seed.py`. Note that uploaded proposal files are stored on local disk (`backend/uploads/proposals`), so hosted deployments need persistent storage or object storage.
+
 ## Seeded Demo Accounts (Local Dev)
 All seeded accounts share the dev password `Password123!`:
 - **Admin:** `admin@prakalp.edu` (`/dashboard/admin`)

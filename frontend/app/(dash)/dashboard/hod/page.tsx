@@ -43,6 +43,7 @@ import {
   MarksPipelinePanel,
   ReviewsSchedulePanel,
 } from "@/components/dashboard/services/academic-workflow-panels";
+import { HodAccountApprovalsPanel } from "@/components/dashboard/services/hod-account-approvals-panel";
 import { MarksVisibilityPanel } from "@/components/dashboard/services/marks-visibility-panel";
 import { AnalyticsReportsPanel } from "@/components/dashboard/services/analytics-reports-panel";
 import {
@@ -579,11 +580,26 @@ function HodDashboardInner() {
       )}
 
       {activeView === "coordinators" && (
-        <CoordinatorAssignPanel
-          coordinators={coordinators}
-          canAssign
-          onRefresh={() => loadData(true)}
-        />
+        <div className="space-y-6">
+          <HodAccountApprovalsPanel
+            department={
+              overview?.department_id
+                ? {
+                    id: overview.department_id,
+                    name: overview.department_name ?? "Department",
+                    code: "",
+                    min_group_size: 1,
+                    max_group_size: 4,
+                  }
+                : null
+            }
+          />
+          <CoordinatorAssignPanel
+            coordinators={coordinators}
+            canAssign
+            onRefresh={() => loadData(true)}
+          />
+        </div>
       )}
 
       {activeView === "reviews" && (

@@ -97,13 +97,17 @@ export function ProposalAnalyticsCard({
     workflowPct * 0.45 + proposalPct * 0.25 + pdfPct * 0.15 + taskProgress * 0.15
   );
 
+  const hasSelected = selectedCount > 0;
+  const guideAssigned = Boolean(group.guide_allocations && group.guide_allocations.length > 0);
+  const hodApproved = group.final_decision === "Approved";
+
   const trendData = [
-    { stage: "Team", readiness: memberPct, target: 60 },
-    { stage: "Draft", readiness: Math.max(25, proposalPct), target: 65 },
-    { stage: "PDF", readiness: Math.max(20, pdfPct), target: 75 },
-    { stage: "Guide", readiness: workflowPct, target: 80 },
-    { stage: "Tasks", readiness: Math.max(workflowPct, taskProgress), target: 90 },
-    { stage: "HOD", readiness: readinessScore, target: 100 },
+    { stage: "Team", readiness: memberPct, target: memberPct > 0 ? 100 : 0 },
+    { stage: "Draft", readiness: proposalPct, target: totalProposals > 0 ? 100 : 0 },
+    { stage: "PDF", readiness: pdfPct, target: totalProposals > 0 ? 100 : 0 },
+    { stage: "Guide", readiness: guideAssigned ? 100 : workflowPct, target: hasSelected ? 100 : 0 },
+    { stage: "Tasks", readiness: taskProgress, target: totalTasks > 0 ? 100 : 0 },
+    { stage: "HOD", readiness: hodApproved ? 100 : readinessScore, target: guideAssigned ? 100 : 0 },
   ];
 
   const metrics = [

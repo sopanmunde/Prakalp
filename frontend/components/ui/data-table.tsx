@@ -66,6 +66,12 @@ interface DataTableProps<TData, TValue> {
   enableGlobalSearch?: boolean
   enableColumnVisibility?: boolean
   enableRowSelection?: boolean
+  manualPagination?: boolean
+  pageCount?: number
+  pageIndex?: number
+  onPageChange?: (pageIndex: number) => void
+  onSelectionChange?: (selectedRows: TData[]) => void
+  bulkActions?: (selectedRows: TData[], clearSelection: () => void) => React.ReactNode
   onExportCsv?: () => void
   toolbar?: React.ReactNode
   pageSize?: number
@@ -85,6 +91,12 @@ function DataTable<TData, TValue>({
   enableGlobalSearch = false,
   enableColumnVisibility = true,
   enableRowSelection = false,
+  manualPagination = false,
+  pageCount: controlledPageCount,
+  pageIndex: controlledPageIndex,
+  onPageChange,
+  onSelectionChange,
+  bulkActions,
   onExportCsv,
   toolbar,
   pageSize = 10,
@@ -130,6 +142,8 @@ function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns: allColumns,
+    manualPagination,
+    pageCount: manualPagination ? (controlledPageCount ?? 1) : undefined,
     initialState: {
       pagination: {
         pageSize,
@@ -144,14 +158,32 @@ function DataTable<TData, TValue>({
     onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
     getFilteredRowModel: getFilteredRowModel(),
+    onPaginationChange: manualPagination && onPageChange
+      ? (updater) => {
+          const prev = { pageIndex: controlledPageIndex ?? 0, pageSize }
+          const next = typeof updater === "function" ? updater(prev) : updater
+          onPageChange(next.pageIndex)
+        }
+      : undefined,
     state: {
       sorting,
       columnFilters,
       columnVisibility,
       rowSelection,
+      ...(manualPagination && controlledPageIndex !== undefined ? { pagination: { pageIndex: controlledPageIndex, pageSize } } : {}),
       ...(enableGlobalSearch ? { globalFilter } : {}),
     },
   })
+
+  const selectedRows = React.useMemo(
+    () => table.getFilteredSelectedRowModel().rows.map((r) => r.original),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowSelection, data]
+  )
+
+  React.useEffect(() => {
+    onSelectionChange?.(selectedRows)
+  }, [onSelectionChange, selectedRows])
 
   const showSearch = Boolean(searchKey) || enableGlobalSearch
   const searchValue = enableGlobalSearch
@@ -177,6 +209,14 @@ function DataTable<TData, TValue>({
 
   return (
     <div data-slot="data-table" className={cn("space-y-3", className)}>
+      {selectedCount > 0 && bulkActions && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+          <span className="font-medium text-foreground">{selectedCount} row(s) selected</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {bulkActions(selectedRows, () => setRowSelection({}))}
+          </div>
+        </div>
+      )}
       {(showSearch || toolbar || enableColumnVisibility || onExportCsv) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-1 flex-wrap items-center gap-2">

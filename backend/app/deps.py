@@ -54,9 +54,11 @@ def get_user_roles(db: Session, user_id: uuid.UUID) -> list[UserRoleAssignment]:
     now = utcnow()
     active = []
     for r in rows:
-        if r.valid_from and r.valid_from > now:
+        vf = r.valid_from.replace(tzinfo=timezone.utc) if r.valid_from and r.valid_from.tzinfo is None else r.valid_from
+        vt = r.valid_to.replace(tzinfo=timezone.utc) if r.valid_to and r.valid_to.tzinfo is None else r.valid_to
+        if vf and vf > now:
             continue
-        if r.valid_to and r.valid_to < now:
+        if vt and vt < now:
             continue
         active.append(r)
     return active

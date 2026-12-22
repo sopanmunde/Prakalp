@@ -77,6 +77,7 @@ import { AnalyticsReportsPanel } from "@/components/dashboard/services/analytics
 import { AnnouncementsPanel } from "@/components/dashboard/services/announcements-panel";
 import { AuditLogsPanel } from "@/components/dashboard/services/audit-logs-panel";
 import { ErpImportWorkflowPanel } from "@/components/dashboard/services/erp-import-panel";
+import { RetentionDivisionsPanel } from "@/components/dashboard/services/retention-divisions-panel";
 import { MarksVisibilityPanel } from "@/components/dashboard/services/marks-visibility-panel";
 import {
   apiFetch,
@@ -794,6 +795,7 @@ function AdminDashboardInner() {
       {activeView === "settings" && (
         <div className="space-y-6">
           <MarksVisibilityPanel mode="ADMIN" />
+          <RetentionDivisionsPanel batches={batches} />
           <WireframeCard
             title="Settings"
             subtitle="System configuration (admin)"

@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
+from app.email_service import send_email_notification
+from app.security import hash_password
 from app.deps import (
     assert_department_scope,
     in_department_scope,
@@ -21,6 +25,7 @@ from app.deps import (
     record_audit,
     require_permission,
     require_roles,
+    serialize_user,
     user_belongs_to_group,
     user_has_role,
 )
@@ -51,10 +56,12 @@ from app.models import (
     ReviewStatus,
     Role,
     RubricTemplate,
+    StudentProfile,
     Submission,
     Task,
     User,
     UserRoleAssignment,
+    UserStatus,
 )
 from app.schemas import (
     AttendanceOut,
@@ -66,6 +73,7 @@ from app.schemas import (
     PrincipalQueryRespondRequest,
     ReviewRoundCreateRequest,
     ReviewRoundOut,
+    UserPublic,
 )
 from app.rbac import GLOBAL_SCOPE_ROLES
 from app.workspace_schemas import (
@@ -146,7 +154,13 @@ def _can_access_group(db: Session, user: User, group: Group) -> bool:
     role_names = set(get_role_names(db, user))
     if role_names & {"HOD", "COORDINATOR"}:
         scoped = get_scoped_department_ids(db, user)
-        return scoped is None or (group.department_id is not None and group.department_id in scoped)
+        if scoped is not None and (group.department_id is None or group.department_id not in scoped):
+            return False
+        if "COORDINATOR" in role_names and "HOD" not in role_names:
+            coord_batch_ids = set(db.scalars(select(Batch.id).where(Batch.coordinator_id == user.id)).all())
+            if coord_batch_ids and group.batch_id is not None and group.batch_id not in coord_batch_ids:
+                return False
+        return True
     if "FACULTY" in role_names:
         is_assigned = any(a.faculty_id == user.id for a in group.guide_allocations)
         scoped = get_scoped_department_ids(db, user)
@@ -910,17 +924,43 @@ def assign_batch_coordinator(
     faculty = db.get(User, payload.coordinator_id)
     if not faculty:
         raise HTTPException(status_code=404, detail="Faculty user not found.")
-    if faculty.department_id and faculty.department_id != batch.department_id:
-        raise HTTPException(status_code=400, detail="Coordinator must belong to the batch department.")
+    if faculty.department_id != batch.department_id:
+        raise HTTPException(status_code=400, detail="Coordinator must belong to the same department as their Faculty profile.")
+    if not user_has_role(db, faculty, "FACULTY"):
+        raise HTTPException(status_code=400, detail="Only Faculty members can be appointed as Coordinator.")
 
     coord_role = db.scalar(select(Role).where(Role.name == "COORDINATOR"))
+    now = datetime.now(timezone.utc)
     if coord_role:
-        existing_assign = db.scalar(
-            select(UserRoleAssignment).where(
-                UserRoleAssignment.user_id == faculty.id,
-                UserRoleAssignment.role_id == coord_role.id,
-                UserRoleAssignment.department_id == batch.department_id,
+        active_dept_coords = list(
+            db.scalars(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.role_id == coord_role.id,
+                    UserRoleAssignment.department_id == batch.department_id,
+                    UserRoleAssignment.valid_to.is_(None),
+                )
+            ).all()
+        )
+        already_coord = any(a.user_id == faculty.id for a in active_dept_coords)
+        if not already_coord and len({a.user_id for a in active_dept_coords}) >= 4:
+            raise HTTPException(status_code=400, detail="A department can have at most 4 active Coordinators.")
+
+        if batch.coordinator_id and batch.coordinator_id != faculty.id:
+            other_batches = db.scalar(
+                select(Batch.id).where(
+                    Batch.department_id == batch.department_id,
+                    Batch.coordinator_id == batch.coordinator_id,
+                    Batch.id != batch.id,
+                )
             )
+            if not other_batches:
+                for old_assign in active_dept_coords:
+                    if old_assign.user_id == batch.coordinator_id and not old_assign.is_primary:
+                        old_assign.valid_to = now
+
+        existing_assign = next(
+            (a for a in active_dept_coords if a.user_id == faculty.id),
+            None,
         )
         if not existing_assign:
             db.add(
@@ -928,7 +968,10 @@ def assign_batch_coordinator(
                     user_id=faculty.id,
                     role_id=coord_role.id,
                     department_id=batch.department_id,
+                    academic_year_id=batch.academic_year_id,
+                    batch_id=batch.id,
                     is_primary=False,
+                    valid_from=now,
                 )
             )
 
@@ -1266,7 +1309,7 @@ def list_marks(
         if not is_only_student:
             marks_visible = True
         elif dept_vis is not None:
-            marks_visible = bool(dept_vis and res and res.published_at is not None) if res and res.published_at else bool(dept_vis)
+            marks_visible = bool(dept_vis and res and res.published_at is not None)
         else:
             marks_visible = bool(res and res.published_at is not None)
         out.append(
@@ -2116,3 +2159,223 @@ def log_export_action(
     db.commit()
     db.refresh(row)
     return ExportLogOut.model_validate(row)
+
+
+class HodAccountDecisionIn(BaseModel):
+    decision: str = Field(..., pattern="^(APPROVE|REJECT)$")
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class LateStudentIn(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=150)
+    email: str = Field(..., min_length=5, max_length=255)
+    roll_number: str = Field(..., min_length=2, max_length=60)
+    department_id: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
+    semester: int | None = Field(default=None, ge=1, le=8)
+    section: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, max_length=30)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+@router.get("/hod/account-requests", response_model=list[UserPublic])
+@router.get("/hod/pending-accounts", response_model=list[UserPublic])
+def list_hod_pending_accounts(
+    current_user: User = Depends(require_roles("HOD", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[UserPublic]:
+    scoped = get_scoped_department_ids(db, current_user)
+    pending_users = list(
+        db.scalars(
+            select(User).where(User.status == UserStatus.PENDING).order_by(User.created_at.desc())
+        ).all()
+    )
+    out: list[UserPublic] = []
+    for u in pending_users:
+        if scoped is not None and (u.department_id is None or u.department_id not in scoped):
+            continue
+        roles = set(get_role_names(db, u))
+        if roles.intersection({"FACULTY", "COORDINATOR"}):
+            out.append(serialize_user(db, u))
+    return out
+
+
+@router.post("/hod/accounts/{user_id}/decision", response_model=UserPublic)
+def decide_hod_pending_account(
+    user_id: uuid.UUID,
+    payload: HodAccountDecisionIn,
+    current_user: User = Depends(require_roles("HOD", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> UserPublic:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if target.department_id:
+        assert_department_scope(db, current_user, target.department_id)
+    roles = set(get_role_names(db, target))
+    if not roles.intersection({"FACULTY", "COORDINATOR"}):
+        raise HTTPException(status_code=403, detail="HOD can only approve or reject Faculty and Coordinator accounts.")
+
+    old_status = target.status.value
+    if payload.decision == "APPROVE":
+        target.status = UserStatus.ACTIVE
+    else:
+        target.status = UserStatus.REJECTED
+
+    db.add(
+        Notification(
+            user_id=target.id,
+            title=f"Account {target.status.value}",
+            body=(
+                "Your Faculty/Coordinator account has been approved by the HOD. You can now sign in."
+                if payload.decision == "APPROVE"
+                else f"Your Faculty/Coordinator account request was rejected. Reason: {payload.reason or 'Not specified'}."
+            ),
+            status=NotificationStatus.UNREAD,
+        )
+    )
+    send_email_notification(
+        target.email,
+        f"Prakalp Account {target.status.value}",
+        (
+            f"Hello {target.full_name},\n\nYour Faculty/Coordinator account has been approved by your HOD."
+            if payload.decision == "APPROVE"
+            else f"Hello {target.full_name},\n\nYour account request was rejected. Reason: {payload.reason or 'Not specified'}."
+        ),
+    )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action=f"HOD_ACCOUNT_{payload.decision}",
+        target_type="user",
+        target_id=str(target.id),
+        old_value={"status": old_status},
+        new_value={"status": target.status.value, "reason": payload.reason},
+    )
+    db.commit()
+    db.refresh(target)
+    return serialize_user(db, target)
+
+
+@router.post("/late-student", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
+def add_late_student(
+    payload: LateStudentIn,
+    current_user: User = Depends(require_roles("COORDINATOR", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> UserPublic:
+    email = payload.email.strip().lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=409, detail="A user with this email already exists.")
+    dept_id = payload.department_id or current_user.department_id
+    if not dept_id:
+        raise HTTPException(status_code=400, detail="Department is required for late student admission.")
+    if not user_has_role(db, current_user, "ADMIN"):
+        assert_department_scope(db, current_user, dept_id)
+        if payload.batch_id:
+            batch = db.get(Batch, payload.batch_id)
+            if not batch or batch.department_id != dept_id or (batch.coordinator_id and batch.coordinator_id != current_user.id):
+                raise HTTPException(status_code=403, detail="Coordinator can only add late students in their own department and batch.")
+
+    student_role = db.scalar(select(Role).where(Role.name == "STUDENT"))
+    if not student_role:
+        raise HTTPException(status_code=500, detail="STUDENT role missing.")
+
+    raw_pwd = payload.password or secrets.token_urlsafe(10)
+    user = User(
+        email=email,
+        full_name=payload.full_name.strip(),
+        phone=payload.phone,
+        password_hash=hash_password(raw_pwd),
+        status=UserStatus.ACTIVE,
+        department_id=dept_id,
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserRoleAssignment(user_id=user.id, role_id=student_role.id, department_id=dept_id, is_primary=True))
+    db.add(
+        StudentProfile(
+            user_id=user.id,
+            roll_number=payload.roll_number.strip(),
+            semester=payload.semester,
+            section=payload.section,
+            admission_status="LATE_ADMISSION",
+        )
+    )
+    send_email_notification(
+        email,
+        "Prakalp Late Admission Account Created",
+        f"Hello {user.full_name},\n\nYour student account has been created under late admission. Email: {email}.",
+    )
+    record_audit(
+        db,
+        actor_id=current_user.id,
+        action="LATE_STUDENT_ADDED",
+        target_type="user",
+        target_id=str(user.id),
+        new_value={"email": email, "roll_number": payload.roll_number, "department_id": str(dept_id)},
+    )
+    db.commit()
+    db.refresh(user)
+    return serialize_user(db, user)
+
+
+@router.post("/milestones/check-overdue")
+def check_overdue_milestones(
+    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN", "FACULTY")),
+    db: Session = Depends(get_db),
+) -> dict:
+    now = datetime.now(timezone.utc)
+    milestones = list(
+        db.scalars(
+            select(Milestone).where(
+                Milestone.due_date.is_not(None),
+                Milestone.due_date < now,
+                Milestone.status != "COMPLETED",
+            )
+        ).all()
+    )
+    notified = 0
+    for m in milestones:
+        proj = db.get(Project, m.project_id)
+        if not proj:
+            continue
+        members = list(db.scalars(select(GroupMember).where(GroupMember.group_id == proj.group_id)).all())
+        for gm in members:
+            u = db.get(User, gm.user_id)
+            if not u:
+                continue
+            title = f"Overdue Milestone: {m.title}"
+            existing = db.scalar(
+                select(Notification).where(
+                    Notification.user_id == u.id,
+                    Notification.title == title,
+                    Notification.status == NotificationStatus.UNREAD,
+                )
+            )
+            if existing:
+                continue
+            db.add(
+                Notification(
+                    user_id=u.id,
+                    title=title,
+                    body=f"Milestone '{m.title}' for project '{proj.title}' is overdue. Please submit an update.",
+                    status=NotificationStatus.UNREAD,
+                )
+            )
+            send_email_notification(
+                u.email,
+                title,
+                f"Hello {u.full_name},\n\nYour project milestone '{m.title}' is overdue. Please submit an update in Prakalp.",
+            )
+            notified += 1
+    if notified:
+        record_audit(
+            db,
+            actor_id=current_user.id,
+            action="OVERDUE_MILESTONE_NOTIFICATIONS_SENT",
+            target_type="milestone",
+            target_id="batch_check",
+            new_value={"notifications_sent": notified},
+        )
+    db.commit()
+    return {"overdue_milestones": len(milestones), "notifications_sent": notified}
