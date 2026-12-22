@@ -73,11 +73,11 @@ Write-Host "    PostgreSQL 19 is healthy on port $PgPort." -ForegroundColor Gree
 
 # 3. Run migrations and start FastAPI locally
 Write-Host "==> Running Alembic migrations and starting FastAPI (port 8000)..." -ForegroundColor Cyan
-uv run --directory backend alembic upgrade head
+uv run --directory backend python -m alembic upgrade head
 if ($LASTEXITCODE -ne 0) { throw "Alembic migrations failed." }
 
 $backendProc = Start-Process -FilePath "uv" `
-  -ArgumentList "run","--directory","backend","uvicorn","app.main:app","--reload","--host","0.0.0.0","--port","8000" `
+  -ArgumentList "run","--directory","backend","python","-m","uvicorn","app.main:app","--reload","--host","0.0.0.0","--port","8000" `
   -NoNewWindow -PassThru
 
 try {

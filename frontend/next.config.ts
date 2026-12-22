@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: rootDir,
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        destination: "/sign-in",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
