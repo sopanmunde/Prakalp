@@ -18,6 +18,8 @@ def create_db_engine(database_url: str):
     engine_kwargs: dict = {"pool_pre_ping": True}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+    else:
+        connect_args["prepare_threshold"] = 0
     engine = create_engine(database_url, connect_args=connect_args, **engine_kwargs)
     return engine
 

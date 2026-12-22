@@ -1,13 +1,5 @@
-import Features from "@/components/features-4";
-import FooterSection from "@/components/footer";
-import HeroSection from "@/components/hero-section";
+import { BaukitLanding } from "@/components/landing/baukit-landing";
 
 export default function Home() {
-  return (
-   <div>
-    <HeroSection/>
-    <Features/>
-    <FooterSection/>
-   </div>
-  );
+  return <BaukitLanding />;
 }

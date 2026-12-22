@@ -57,9 +57,11 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { DashboardStatCard } from "@/components/dashboard/shared/stat-card";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
@@ -74,6 +76,9 @@ import {
 import { AnalyticsReportsPanel } from "@/components/dashboard/services/analytics-reports-panel";
 import { AnnouncementsPanel } from "@/components/dashboard/services/announcements-panel";
 import { AuditLogsPanel } from "@/components/dashboard/services/audit-logs-panel";
+import { ErpImportWorkflowPanel } from "@/components/dashboard/services/erp-import-panel";
+import { RetentionDivisionsPanel } from "@/components/dashboard/services/retention-divisions-panel";
+import { MarksVisibilityPanel } from "@/components/dashboard/services/marks-visibility-panel";
 import {
   apiFetch,
   listAcademicYears,
@@ -318,41 +323,57 @@ function AdminDashboardInner() {
     >
       {activeView === "dashboard" && (
         <div className="space-y-4">
+          {overview && (
+            <AdmincnOverviewGrid
+              {...buildAdmincnOverviewProps({
+                roleLabel: "Admin",
+                overview,
+                groups,
+                projects,
+              })}
+            />
+          )}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <DashboardStatCard
               title="Total Students"
               value={studentsCount}
               icon={GraduationCap}
+              tone="blue"
               subtitle="registered students"
             />
             <DashboardStatCard
               title="Total Faculty"
               value={facultyCount}
               icon={Users}
+              tone="emerald"
               subtitle="faculty & mentors"
             />
             <DashboardStatCard
               title="Departments"
               value={overview?.total_departments ?? departments.length}
               icon={Building2}
+              tone="violet"
               subtitle="active departments"
             />
             <DashboardStatCard
               title="Total Projects"
               value={overview?.total_projects ?? projects.length}
               icon={FolderKanban}
+              tone="amber"
               subtitle="all statuses"
             />
             <DashboardStatCard
               title="Pending Approvals"
               value={pendingApprovals}
               icon={Clock}
+              tone="rose"
               subtitle="need attention"
             />
             <DashboardStatCard
               title="Academic Year"
               value={overview?.active_academic_year ?? "Not set"}
               icon={CalendarClock}
+              tone="blue"
               subtitle="current active year"
             />
           </div>
@@ -517,15 +538,24 @@ function AdminDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-lg border">
-                  {auditLogs.slice(0, 6).map((log, idx) => (
-                    <React.Fragment key={log.id}>
-                      <Item size="sm" className="px-3 py-2">
+                <ItemGroup className="rounded-xl border divide-y">
+                  {auditLogs.slice(0, 6).map((log) => {
+                    const up = log.action.toUpperCase();
+                    const pillClass =
+                      up.includes("DELETE") || up.includes("REJECT")
+                        ? "bg-rose-500/15 text-rose-500 border-rose-500/20"
+                        : up.includes("APPROVED") || up.includes("PUBLISH")
+                          ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/20"
+                          : up.includes("RUBRIC") || up.includes("SETTING")
+                            ? "bg-amber-500/15 text-amber-500 border-amber-500/20"
+                            : "bg-blue-500/15 text-blue-500 border-blue-500/20";
+                    return (
+                      <Item key={log.id} size="sm" className="px-3 py-2.5">
                         <ItemContent>
-                          <ItemTitle className="text-xs">
+                          <ItemTitle className="flex items-center gap-2 text-xs">
                             <Badge
                               variant="outline"
-                              className="font-mono text-xs"
+                              className={`font-mono text-[11px] ${pillClass}`}
                             >
                               {log.action}
                             </Badge>
@@ -534,15 +564,12 @@ function AdminDashboardInner() {
                             </span>
                           </ItemTitle>
                         </ItemContent>
-                        <ItemActions className="text-xs text-muted-foreground">
+                        <ItemActions className="text-[11px] text-muted-foreground whitespace-nowrap">
                           {new Date(log.created_at).toLocaleTimeString()}
                         </ItemActions>
                       </Item>
-                      {idx < Math.min(6, auditLogs.length) - 1 && (
-                        <ItemSeparator />
-                      )}
-                    </React.Fragment>
-                  ))}
+                    );
+                  })}
                 </ItemGroup>
               )}
             </WireframeCard>
@@ -723,13 +750,18 @@ function AdminDashboardInner() {
       )}
 
       {activeView === "bulk-import" && (
-        <WireframeCard
-          title="Bulk Import"
-          subtitle="Upload CSV of faculty or students, preview, fix errors, confirm"
-          highlighted
-        >
-          <BulkImportPanel onRefresh={() => loadData(true)} />
-        </WireframeCard>
+        <div className="space-y-6">
+          <ErpImportWorkflowPanel
+            academicYears={years}
+            onImported={() => loadData(true)}
+          />
+          <WireframeCard
+            title="Legacy Quick CSV Import"
+            subtitle="Fast single-step CSV upload for simple batches"
+          >
+            <BulkImportPanel onRefresh={() => loadData(true)} />
+          </WireframeCard>
+        </div>
       )}
 
       {activeView === "rubrics" && (
@@ -761,11 +793,14 @@ function AdminDashboardInner() {
       {activeView === "audit" && <AuditLogsPanel logs={auditLogs} />}
 
       {activeView === "settings" && (
-        <WireframeCard
-          title="Settings"
-          subtitle="System configuration (admin)"
-          highlighted
-        >
+        <div className="space-y-6">
+          <MarksVisibilityPanel mode="ADMIN" />
+          <RetentionDivisionsPanel batches={batches} />
+          <WireframeCard
+            title="Settings"
+            subtitle="System configuration (admin)"
+            highlighted
+          >
           <ItemGroup className="rounded-lg border">
             <Item>
               <ItemMedia variant="icon">
@@ -820,6 +855,7 @@ function AdminDashboardInner() {
             </Item>
           </ItemGroup>
         </WireframeCard>
+        </div>
       )}
     </RolePageShell>
   );

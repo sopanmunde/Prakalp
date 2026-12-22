@@ -4,7 +4,9 @@ import * as React from "react"
 import {
   ColumnDef,
   ColumnFiltersState,
+  RowSelectionState,
   SortingState,
+  VisibilityState,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -12,9 +14,20 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
-import { SearchIcon, XIcon } from "lucide-react"
+import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ExportDropdownButton, exportDataset } from "@/components/dashboard/shared/export-dropdown-button"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
@@ -30,6 +43,13 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Table,
   TableBody,
   TableCell,
@@ -44,8 +64,18 @@ interface DataTableProps<TData, TValue> {
   searchKey?: string
   searchPlaceholder?: string
   enableGlobalSearch?: boolean
+  enableColumnVisibility?: boolean
+  enableRowSelection?: boolean
+  manualPagination?: boolean
+  pageCount?: number
+  pageIndex?: number
+  onPageChange?: (pageIndex: number) => void
+  onSelectionChange?: (selectedRows: TData[]) => void
+  bulkActions?: (selectedRows: TData[], clearSelection: () => void) => React.ReactNode
+  onExportCsv?: () => void
   toolbar?: React.ReactNode
   pageSize?: number
+  pageSizeOptions?: number[]
   emptyMessage?: string
   emptyState?: React.ReactNode
   onRowClick?: (row: TData) => void
@@ -57,10 +87,20 @@ function DataTable<TData, TValue>({
   columns,
   data,
   searchKey,
-  searchPlaceholder = "Filter...",
+  searchPlaceholder = "Search...",
   enableGlobalSearch = false,
+  enableColumnVisibility = true,
+  enableRowSelection = false,
+  manualPagination = false,
+  pageCount: controlledPageCount,
+  pageIndex: controlledPageIndex,
+  onPageChange,
+  onSelectionChange,
+  bulkActions,
+  onExportCsv,
   toolbar,
   pageSize = 10,
+  pageSizeOptions = [10, 20, 50],
   emptyMessage = "No results.",
   emptyState,
   onRowClick,
@@ -69,12 +109,41 @@ function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
   const [globalFilter, setGlobalFilter] = React.useState("")
+
+  const allColumns = React.useMemo<ColumnDef<TData, TValue>[]>(() => {
+    if (!enableRowSelection) return columns
+    const selectCol: ColumnDef<TData, TValue> = {
+      id: "_select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(v) => table.toggleAllPageRowsSelected(Boolean(v))}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(v) => row.toggleSelected(Boolean(v))}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    }
+    return [selectCol, ...columns]
+  }, [columns, enableRowSelection])
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table API is intentionally non-memoizable
   const table = useReactTable({
     data,
-    columns,
+    columns: allColumns,
+    manualPagination,
+    pageCount: manualPagination ? (controlledPageCount ?? 1) : undefined,
     initialState: {
       pagination: {
         pageSize,
@@ -85,14 +154,36 @@ function DataTable<TData, TValue>({
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
     getFilteredRowModel: getFilteredRowModel(),
+    onPaginationChange: manualPagination && onPageChange
+      ? (updater) => {
+          const prev = { pageIndex: controlledPageIndex ?? 0, pageSize }
+          const next = typeof updater === "function" ? updater(prev) : updater
+          onPageChange(next.pageIndex)
+        }
+      : undefined,
     state: {
       sorting,
       columnFilters,
+      columnVisibility,
+      rowSelection,
+      ...(manualPagination && controlledPageIndex !== undefined ? { pagination: { pageIndex: controlledPageIndex, pageSize } } : {}),
       ...(enableGlobalSearch ? { globalFilter } : {}),
     },
   })
+
+  const selectedRows = React.useMemo(
+    () => table.getFilteredSelectedRowModel().rows.map((r) => r.original),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowSelection, data]
+  )
+
+  React.useEffect(() => {
+    onSelectionChange?.(selectedRows)
+  }, [onSelectionChange, selectedRows])
 
   const showSearch = Boolean(searchKey) || enableGlobalSearch
   const searchValue = enableGlobalSearch
@@ -110,41 +201,116 @@ function DataTable<TData, TValue>({
 
   const pageCount = Math.max(1, table.getPageCount())
   const currentPage = table.getState().pagination.pageIndex + 1
+  const currentPageSize = table.getState().pagination.pageSize
   const totalFiltered = table.getFilteredRowModel().rows.length
+  const selectedCount = table.getFilteredSelectedRowModel().rows.length
+  const startItem = totalFiltered === 0 ? 0 : (currentPage - 1) * currentPageSize + 1
+  const endItem = Math.min(currentPage * currentPageSize, totalFiltered)
 
   return (
     <div data-slot="data-table" className={cn("space-y-3", className)}>
-      {(showSearch || toolbar) && (
+      {selectedCount > 0 && bulkActions && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+          <span className="font-medium text-foreground">{selectedCount} row(s) selected</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {bulkActions(selectedRows, () => setRowSelection({}))}
+          </div>
+        </div>
+      )}
+      {(showSearch || toolbar || enableColumnVisibility || onExportCsv) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {showSearch && (
-            <InputGroup className="h-9 w-full sm:max-w-xs">
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                placeholder={searchPlaceholder}
-                value={searchValue}
-                onChange={(event) => handleSearchChange(event.target.value)}
-                className="text-sm"
-              />
-              {searchValue ? (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label="Clear search"
-                    onClick={() => handleSearchChange("")}
-                  >
-                    <XIcon />
-                  </InputGroupButton>
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            {showSearch && (
+              <InputGroup className="h-9 w-full sm:max-w-xs">
+                <InputGroupAddon>
+                  <SearchIcon />
                 </InputGroupAddon>
-              ) : null}
-            </InputGroup>
-          )}
-          {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
+                <InputGroupInput
+                  placeholder={searchPlaceholder}
+                  value={searchValue}
+                  onChange={(event) => handleSearchChange(event.target.value)}
+                  className="text-sm"
+                />
+                {searchValue ? (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label="Clear search"
+                      onClick={() => handleSearchChange("")}
+                    >
+                      <XIcon />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                ) : null}
+              </InputGroup>
+            )}
+            {toolbar}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onExportCsv && (
+              <ExportDropdownButton
+                onCustomExport={(format) => {
+                  if (format === "csv") {
+                    onExportCsv()
+                    return
+                  }
+                  const exportCols = table
+                    .getVisibleLeafColumns()
+                    .filter((c) => c.id !== "_select" && c.id !== "actions" && c.id !== "payload")
+                  const headers = exportCols.map((c) => c.id.replace(/_/g, " ").toUpperCase())
+                  const rows = table.getFilteredRowModel().rows.map((r) =>
+                    exportCols.map((c) => {
+                      const val = r.getValue(c.id)
+                      if (val == null) return ""
+                      if (typeof val === "object") return JSON.stringify(val)
+                      return String(val)
+                    })
+                  )
+                  exportDataset(
+                    {
+                      fileName: "prakalp-table-export",
+                      title: "Prakalp Data Export",
+                      headers,
+                      rows,
+                    },
+                    format
+                  )
+                }}
+              />
+            )}
+            {enableColumnVisibility && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                    <SlidersHorizontalIcon className="size-3.5" />
+                    Customize
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuLabel className="text-xs">Toggle columns</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {table
+                    .getAllColumns()
+                    .filter((column) => column.getCanHide())
+                    .map((column) => (
+                      <DropdownMenuCheckboxItem
+                        key={column.id}
+                        className="capitalize text-xs"
+                        checked={column.getIsVisible()}
+                        onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
+                      >
+                        {column.id.replace(/_/g, " ")}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border">
+      <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -180,7 +346,7 @@ function DataTable<TData, TValue>({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={allColumns.length} className="h-24 text-center text-muted-foreground">
                   {emptyState ?? emptyMessage}
                 </TableCell>
               </TableRow>
@@ -189,12 +355,34 @@ function DataTable<TData, TValue>({
         </Table>
       </div>
 
-      {totalFiltered > pageSize || pageCount > 1 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="flex items-center gap-3">
           <span>
-            Showing {table.getRowModel().rows.length} of {totalFiltered} record
-            {totalFiltered === 1 ? "" : "s"} · Page {currentPage} of {pageCount}
+            {selectedCount > 0 ? `${selectedCount} selected · ` : ""}
+            {startItem}–{endItem} of {totalFiltered} item{totalFiltered === 1 ? "" : "s"}
           </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span>Rows per page</span>
+            <Select
+              value={String(currentPageSize)}
+              onValueChange={(v) => table.setPageSize(Number(v))}
+            >
+              <SelectTrigger className="h-7 w-16 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {pageSizeOptions.map((opt) => (
+                  <SelectItem key={opt} value={String(opt)} className="text-xs">
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <Pagination className="mx-0 w-auto">
             <PaginationContent>
               <PaginationItem>
@@ -243,7 +431,7 @@ function DataTable<TData, TValue>({
             </PaginationContent>
           </Pagination>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }

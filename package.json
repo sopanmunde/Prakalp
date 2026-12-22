@@ -4,5 +4,11 @@
   "private": true,
   "scripts": {
     "dev:all": "powershell -ExecutionPolicy Bypass -File ./start.ps1"
+  },
+  "dependencies": {
+    "wrangler": "^4.176.0"
+  },
+  "devDependencies": {
+    "@cloudflare/containers": "^0.3.7"
   }
 }

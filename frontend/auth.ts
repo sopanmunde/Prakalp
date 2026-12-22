@@ -29,6 +29,7 @@ interface FastApiLoginResponse {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 },
   pages: { signIn: "/sign-in" },
   providers: [
@@ -38,11 +39,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
         role: { label: "Role", type: "text" },
+        otp_code: { label: "OTP", type: "text" },
       },
       async authorize(credentials) {
         const email = typeof credentials?.email === "string" ? credentials.email.trim() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
         const selectedRole = typeof credentials?.role === "string" && credentials.role.trim() ? (credentials.role.trim() as UserRole) : null;
+        const otpCode = typeof credentials?.otp_code === "string" && credentials.otp_code.trim() ? credentials.otp_code.trim() : null;
         if (!email || !password) throw new CustomAuthError("Email and password are required.");
 
         let response: Response;
@@ -50,7 +53,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           response = await fetch(`${FASTAPI_URL}/api/v1/auth/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({
+              email,
+              password,
+              selected_role: selectedRole,
+              require_role_choice: !selectedRole,
+              otp_code: otpCode,
+              require_2fa: true,
+            }),
             cache: "no-store",
           });
         } catch {
@@ -60,8 +70,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!response.ok) {
           let detail = "Invalid email or password.";
           try {
-            const errBody = (await response.json()) as { detail?: string };
-            if (errBody.detail) detail = errBody.detail;
+            const errBody = (await response.json()) as {
+              detail?: string | { code?: string; message?: string; roles?: string[]; dev_otp?: string | null };
+            };
+            if (typeof errBody.detail === "string") {
+              detail = errBody.detail;
+            } else if (errBody.detail && typeof errBody.detail === "object") {
+              if (errBody.detail.code === "ROLE_SELECTION_REQUIRED" && Array.isArray(errBody.detail.roles)) {
+                detail = `ROLE_SELECTION_REQUIRED:${errBody.detail.roles.join(",")}`;
+              } else if (errBody.detail.code === "EMAIL_OTP_REQUIRED") {
+                detail = `EMAIL_OTP_REQUIRED:${errBody.detail.dev_otp ?? ""}`;
+              } else if (errBody.detail.message) {
+                detail = errBody.detail.message;
+              }
+            }
           } catch {}
           throw new CustomAuthError(detail);
         }

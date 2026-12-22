@@ -39,9 +39,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
@@ -50,6 +52,7 @@ import { AnnouncementsPanel } from "@/components/dashboard/services/announcement
 import { AuditLogsPanel } from "@/components/dashboard/services/audit-logs-panel";
 import { DepartmentsSetupPanel } from "@/components/dashboard/services/admin-ops-panels";
 import { MarksPipelinePanel } from "@/components/dashboard/services/academic-workflow-panels";
+import { PrincipalQueriesPanel } from "@/components/dashboard/services/principal-queries-panel";
 import {
   apiFetch,
   listDepartments,
@@ -240,6 +243,16 @@ function PrincipalDashboardInner() {
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">
+          <AdmincnOverviewGrid
+            {...buildAdmincnOverviewProps({
+              roleLabel: "Principal",
+              overview,
+              groups,
+              projects,
+              marks,
+              analytics,
+            })}
+          />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <WireframeCard
               title="All projects"
@@ -571,12 +584,15 @@ function PrincipalDashboardInner() {
         />
       )}
       {activeView === "announcements" && (
-        <AnnouncementsPanel
-          announcements={announcements}
-          departments={departments}
-          canPost
-          onRefresh={() => loadData(true)}
-        />
+        <div className="space-y-6">
+          <PrincipalQueriesPanel canCreate departments={departments} />
+          <AnnouncementsPanel
+            announcements={announcements}
+            departments={departments}
+            canPost
+            onRefresh={() => loadData(true)}
+          />
+        </div>
       )}
       {activeView === "audit" && <AuditLogsPanel logs={auditLogs} />}
 
