@@ -38,8 +38,8 @@ export default function Nav() {
 
   return (
     <nav className="sticky top-0 z-30 h-16 w-full border-b border-white/10 bg-black/90 text-[#f5f2ec] backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between border-x border-white/10 px-6">
-        <div className="flex w-full items-center justify-between gap-4">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:border-x sm:border-white/10 sm:px-6">
+        <div className="flex w-full min-w-0 items-center justify-between gap-3 sm:gap-4">
           <Link
             href="/"
             aria-label="Prakalp Home"
@@ -122,7 +122,7 @@ export default function Nav() {
           </div>
 
           {/* Mobile Drawer */}
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
             <ModeToggle className="text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 [&_svg]:text-current" />
             <Sheet>
               <SheetTrigger asChild>
@@ -135,7 +135,7 @@ export default function Nav() {
                   <Menu className="size-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-72">
+              <SheetContent side="right" className="w-[min(18rem,calc(100vw-2rem))]">
                 <SheetHeader>
                   <SheetTitle>
                     <Logo />
