@@ -188,10 +188,18 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message = `Request failed (${response.status}) on /${normalized}`;
     try {
-      const err = (await response.json()) as { detail?: string };
-      if (err.detail) message = err.detail;
+      const raw = await response.text();
+      if (raw) {
+        try {
+          const err = JSON.parse(raw) as { detail?: string };
+          if (err.detail) message = err.detail;
+        } catch {
+          const snippet = raw.replace(/\s+/g, " ").trim().slice(0, 160);
+          if (snippet) message = `Request failed (${response.status}) on /${normalized}: ${snippet}`;
+        }
+      }
     } catch {}
     throw new Error(message);
   }

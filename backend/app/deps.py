@@ -44,15 +44,9 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def get_user_roles(db: Session, user_id: uuid.UUID) -> list[UserRoleAssignment]:
-    stmt = (
-        select(UserRoleAssignment)
-        .options(selectinload(UserRoleAssignment.role), selectinload(UserRoleAssignment.department))
-        .where(UserRoleAssignment.user_id == user_id)
-    )
-    rows = list(db.scalars(stmt).all())
+def _filter_active_role_assignments(rows: list[UserRoleAssignment]) -> list[UserRoleAssignment]:
     now = utcnow()
-    active = []
+    active: list[UserRoleAssignment] = []
     for r in rows:
         vf = r.valid_from.replace(tzinfo=timezone.utc) if r.valid_from and r.valid_from.tzinfo is None else r.valid_from
         vt = r.valid_to.replace(tzinfo=timezone.utc) if r.valid_to and r.valid_to.tzinfo is None else r.valid_to
@@ -62,6 +56,16 @@ def get_user_roles(db: Session, user_id: uuid.UUID) -> list[UserRoleAssignment]:
             continue
         active.append(r)
     return active
+
+
+def get_user_roles(db: Session, user_id: uuid.UUID) -> list[UserRoleAssignment]:
+    stmt = (
+        select(UserRoleAssignment)
+        .options(selectinload(UserRoleAssignment.role), selectinload(UserRoleAssignment.department))
+        .where(UserRoleAssignment.user_id == user_id)
+    )
+    rows = list(db.scalars(stmt).all())
+    return _filter_active_role_assignments(rows)
 
 
 def get_primary_role_name(db: Session, user: User) -> str | None:
@@ -152,6 +156,74 @@ def serialize_user(db: Session, user: User) -> UserPublic:
         group_name=group.name if group else None,
         created_at=user.created_at,
     )
+
+
+def serialize_users_bulk(db: Session, users: list[User]) -> list[UserPublic]:
+    """Serialize users without N+1 queries (expects department and role_assignments.role preloaded)."""
+    if not users:
+        return []
+
+    active_by_user: dict[uuid.UUID, list[UserRoleAssignment]] = {}
+    role_names_by_user: dict[uuid.UUID, list[str]] = {}
+    student_ids: list[uuid.UUID] = []
+
+    for u in users:
+        active = _filter_active_role_assignments(list(u.role_assignments))
+        active_by_user[u.id] = active
+        names = [r.role.name for r in active if r.role]
+        role_names_by_user[u.id] = names
+        if "STUDENT" in names:
+            student_ids.append(u.id)
+
+    group_by_student: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
+    if student_ids:
+        led_rows = db.execute(
+            select(Group.leader_id, Group.id, Group.name)
+            .where(Group.leader_id.in_(student_ids))
+            .order_by(Group.created_at.asc())
+        ).all()
+        for leader_id, gid, gname in led_rows:
+            if leader_id is not None and leader_id not in group_by_student:
+                group_by_student[leader_id] = (gid, gname)
+
+        remaining_ids = [sid for sid in student_ids if sid not in group_by_student]
+        if remaining_ids:
+            member_rows = db.execute(
+                select(GroupMember.user_id, Group.id, Group.name)
+                .join(Group, Group.id == GroupMember.group_id)
+                .where(GroupMember.user_id.in_(remaining_ids))
+                .order_by(Group.created_at.asc())
+            ).all()
+            for uid, gid, gname in member_rows:
+                if uid is not None and uid not in group_by_student:
+                    group_by_student[uid] = (gid, gname)
+
+    results: list[UserPublic] = []
+    for u in users:
+        active = active_by_user[u.id]
+        role_names = role_names_by_user[u.id]
+        primary_row = next((r for r in active if r.is_primary), active[0]) if active else None
+        primary = primary_row.role.name if primary_row and primary_row.role else None
+        grp = group_by_student.get(u.id)
+        dept_name = u.department.name if u.department else None
+        results.append(
+            UserPublic(
+                id=u.id,
+                email=u.email,
+                full_name=u.full_name,
+                status=u.status.value if hasattr(u.status, "value") else str(u.status),
+                roles=role_names,
+                primary_role=primary,
+                department_id=u.department_id,
+                department_name=dept_name,
+                phone=u.phone,
+                is_email_verified=u.is_email_verified,
+                group_id=grp[0] if grp else None,
+                group_name=grp[1] if grp else None,
+                created_at=u.created_at,
+            )
+        )
+    return results
 
 
 def serialize_project(project: Project) -> ProjectPublic:

@@ -256,8 +256,10 @@ def workspace_overview(
 ) -> WorkspaceOverviewOut:
     now = _utcnow()
     role_names = get_role_names(db, current_user)
+    role_set = set(role_names)
+    is_global = any(r in GLOBAL_SCOPE_ROLES for r in role_names)
     primary = get_primary_role_name(db, current_user)
-    scoped_depts = get_scoped_department_ids(db, current_user)
+    scoped_depts = None if is_global else get_scoped_department_ids(db, current_user)
 
     unread_notifications = int(
         db.scalar(
@@ -284,7 +286,7 @@ def workspace_overview(
     if coord_batch:
         batch_id = coord_batch.id
         batch_name = coord_batch.name
-    elif current_user.student_profile and current_user.student_profile.batch:
+    elif "STUDENT" in role_set and current_user.student_profile and current_user.student_profile.batch:
         batch_id = current_user.student_profile.batch.id
         batch_name = current_user.student_profile.batch.name
     elif scoped_depts:
@@ -327,9 +329,31 @@ def workspace_overview(
     results_by_project = {r.project_id: r for r in all_results}
     all_reviews = list(db.scalars(select(Review)).all())
 
-    # Accessible slices for caller
-    accessible_groups = [g for g in all_groups if _can_access_group(db, current_user, g)]
-    accessible_projects = [p for p in all_projects if p.group and _can_access_group(db, current_user, p.group)]
+    # Accessible slices for caller (computed once without per-group DB queries)
+    coord_batch_ids = (
+        {b.id for b in all_batches if b.coordinator_id == current_user.id}
+        if (not is_global and "COORDINATOR" in role_set and "HOD" not in role_set)
+        else set()
+    )
+
+    def _can_access_cached(g: Group) -> bool:
+        if is_global:
+            return True
+        if role_set & {"HOD", "COORDINATOR"}:
+            if scoped_depts is not None and (g.department_id is None or g.department_id not in scoped_depts):
+                return False
+            if "COORDINATOR" in role_set and "HOD" not in role_set:
+                if coord_batch_ids and g.batch_id is not None and g.batch_id not in coord_batch_ids:
+                    return False
+            return True
+        if "FACULTY" in role_set:
+            is_assigned = any(a.faculty_id == current_user.id for a in g.guide_allocations)
+            in_dept = scoped_depts is None or (g.department_id is not None and g.department_id in scoped_depts)
+            return is_assigned or in_dept
+        return user_belongs_to_group(current_user, g)
+
+    accessible_groups = [g for g in all_groups if _can_access_cached(g)]
+    accessible_projects = [p for p in all_projects if p.group and _can_access_cached(p.group)]
     accessible_project_ids = {p.id for p in accessible_projects}
 
     projects_by_status: dict[str, int] = {}
@@ -419,8 +443,8 @@ def workspace_overview(
         if (_ensure_utc(ms.due_date) is not None and _ensure_utc(ms.due_date) < now and ms.status != "APPROVED")
     )
 
-    # Student specific metrics
-    student_group = get_user_primary_group(db, current_user)
+    # Student specific metrics (only query for students)
+    student_group = get_user_primary_group(db, current_user) if "STUDENT" in role_set else None
     student_project_status = None
     student_next_step = "Create or join a project group"
     student_open_tasks_count = 0
