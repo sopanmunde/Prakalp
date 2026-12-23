@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import secrets
 import uuid
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from threading import Lock
 from time import monotonic
 
@@ -16,9 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user, get_role_names, get_user_primary_group, record_audit, serialize_user
-from app.email_service import send_email_notification
-from app.models import Department, EmailOtp, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
-from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, SendOtpRequest, SetPasswordRequest, UserPublic, VerifyOtpRequest
+from app.models import Department, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
+from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, SetPasswordRequest, UserPublic
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -107,49 +105,6 @@ def list_public_departments(db: Session = Depends(get_db)) -> list[DepartmentPub
     return list(db.scalars(select(Department).order_by(Department.name.asc())).all())
 
 
-@router.post("/send-otp")
-def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)) -> dict:
-    normalized = payload.email.lower().strip()
-    code = f"{secrets.randbelow(900000) + 100000}"
-    now = datetime.now(timezone.utc)
-    otp = EmailOtp(
-        email=normalized,
-        code=code,
-        purpose=payload.purpose,
-        expires_at=now + timedelta(minutes=15),
-    )
-    db.add(otp)
-    db.commit()
-    sent = send_email_notification(
-        normalized,
-        "Prakalp CPMS Verification Code",
-        f"Your verification code is {code}. It expires in 15 minutes.",
-    )
-    return {
-        "sent": True,
-        "email_dispatched": sent,
-        "message": "Verification OTP generated. Check your email.",
-        "dev_otp": None if sent else code,
-    }
-
-
-@router.post("/verify-otp")
-def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)) -> dict:
-    normalized = payload.email.lower().strip()
-    now = datetime.now(timezone.utc)
-    otp = db.scalar(
-        select(EmailOtp)
-        .where(EmailOtp.email == normalized, EmailOtp.purpose == payload.purpose, EmailOtp.code == payload.code.strip())
-        .order_by(EmailOtp.created_at.desc())
-    )
-    exp = otp.expires_at.replace(tzinfo=timezone.utc) if otp and otp.expires_at.tzinfo is None else (otp.expires_at if otp else None)
-    if not otp or not exp or exp < now:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP code.")
-    otp.verified_at = now
-    db.commit()
-    return {"verified": True}
-
-
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register_student(payload: RegisterStudentRequest, db: Session = Depends(get_db)) -> AuthResponse:
     normalized_email = payload.email.lower().strip()
@@ -157,20 +112,6 @@ def register_student(payload: RegisterStudentRequest, db: Session = Depends(get_
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
     if payload.department_id and not db.get(Department, payload.department_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found.")
-
-    now = datetime.now(timezone.utc)
-    email_verified = False
-    if payload.otp_code:
-        otp = db.scalar(
-            select(EmailOtp)
-            .where(EmailOtp.email == normalized_email, EmailOtp.code == payload.otp_code.strip())
-            .order_by(EmailOtp.created_at.desc())
-        )
-        exp = otp.expires_at.replace(tzinfo=timezone.utc) if otp and otp.expires_at.tzinfo is None else (otp.expires_at if otp else None)
-        if not otp or not exp or exp < now:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired email OTP code.")
-        otp.verified_at = now
-        email_verified = True
 
     roster_matched = True
     if payload.verify_with_roster:
@@ -194,7 +135,7 @@ def register_student(payload: RegisterStudentRequest, db: Session = Depends(get_
         status=account_status,
         department_id=payload.department_id,
         phone=payload.phone.strip() if payload.phone else None,
-        is_email_verified=email_verified,
+        is_email_verified=False,
     )
     db.add(user)
     db.flush()
@@ -292,47 +233,6 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     else:
         primary = next((r.role.name for r in user.role_assignments if r.is_primary), (role_names[0] if role_names else None))
 
-    if payload.require_2fa and primary in {"ADMIN", "PRINCIPAL", "HOD"}:
-        now = datetime.now(timezone.utc)
-        if not payload.otp_code:
-            code = f"{secrets.randbelow(900000) + 100000}"
-            db.add(
-                EmailOtp(
-                    email=normalized_email,
-                    code=code,
-                    purpose="LOGIN_2FA",
-                    expires_at=now + timedelta(minutes=15),
-                )
-            )
-            db.commit()
-            sent = send_email_notification(
-                normalized_email,
-                "Prakalp Login Verification Code",
-                f"Your two-step login verification code is {code}. It expires in 15 minutes.",
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "EMAIL_OTP_REQUIRED",
-                    "message": "Enter the 6-digit verification code sent to your email.",
-                    "dev_otp": None if sent else code,
-                },
-            )
-        otp = db.scalar(
-            select(EmailOtp)
-            .where(
-                EmailOtp.email == normalized_email,
-                EmailOtp.purpose == "LOGIN_2FA",
-                EmailOtp.code == payload.otp_code.strip(),
-                EmailOtp.verified_at.is_(None),
-            )
-            .order_by(EmailOtp.created_at.desc())
-        )
-        exp = otp.expires_at.replace(tzinfo=timezone.utc) if otp and otp.expires_at.tzinfo is None else (otp.expires_at if otp else None)
-        if not otp or not exp or exp < now:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired login verification code.")
-        otp.verified_at = now
-
     token = create_access_token(
         user_id=str(user.id), email=user.email, name=user.full_name,
         roles=[primary] if payload.selected_role and primary else role_names, primary_role=primary,
@@ -361,26 +261,12 @@ def set_password_via_link(payload: SetPasswordRequest, db: Session = Depends(get
         )
         .order_by(PasswordSetupToken.created_at.desc())
     )
-    if setup_row:
-        exp = setup_row.expires_at.replace(tzinfo=timezone.utc) if setup_row.expires_at.tzinfo is None else setup_row.expires_at
-        if exp < now:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
-        setup_row.used_at = now
-    else:
-        otp = db.scalar(
-            select(EmailOtp)
-            .where(
-                EmailOtp.email == normalized_email,
-                EmailOtp.purpose == "PASSWORD_SETUP",
-                EmailOtp.code == payload.token.strip().upper(),
-                EmailOtp.verified_at.is_(None),
-            )
-            .order_by(EmailOtp.created_at.desc())
-        )
-        exp = otp.expires_at.replace(tzinfo=timezone.utc) if otp and otp.expires_at.tzinfo is None else (otp.expires_at if otp else None)
-        if not otp or not exp or exp < now:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
-        otp.verified_at = now
+    if not setup_row:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
+    exp = setup_row.expires_at.replace(tzinfo=timezone.utc) if setup_row.expires_at.tzinfo is None else setup_row.expires_at
+    if exp < now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
+    setup_row.used_at = now
 
     user.password_hash = hash_password(payload.new_password)
     user.is_email_verified = True

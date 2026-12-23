@@ -40,8 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { apiFetch, cpmsApi, type DepartmentDto } from "@/lib/backend-client";
+import { apiFetch, type DepartmentDto } from "@/lib/backend-client";
 
 function SignUpContent() {
   const router = useRouter();
@@ -70,10 +69,6 @@ function SignUpContent() {
   );
   const [groupName, setGroupName] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpMessage, setOtpMessage] = useState<string | null>(null);
-  const [sendingOtp, setSendingOtp] = useState(false);
 
   // Staff access request state
   const [staffRole, setStaffRole] = useState<"FACULTY" | "PRINCIPAL">(
@@ -103,29 +98,6 @@ function SignUpContent() {
     };
   }, []);
 
-  async function handleSendOtp() {
-    if (!email.trim()) {
-      setError("Enter your personal email first to receive an OTP.");
-      return;
-    }
-    setError(null);
-    setOtpMessage(null);
-    setSendingOtp(true);
-    try {
-      const res = await cpmsApi.sendOtp({ email: email.trim(), purpose: "REGISTER" });
-      setOtpSent(true);
-      setOtpMessage(
-        res.dev_otp
-          ? `OTP sent (dev preview code: ${res.dev_otp})`
-          : `OTP sent to ${email.trim()}. Valid for ${res.expires_in_minutes} minutes.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send OTP.");
-    } finally {
-      setSendingOtp(false);
-    }
-  }
-
   async function handleStudentRegister(
     event: React.FormEvent<HTMLFormElement>
   ) {
@@ -135,10 +107,6 @@ function SignUpContent() {
 
     if (!departmentId) {
       setError("Select your department before registering.");
-      return;
-    }
-    if (!otpCode || otpCode.trim().length < 6) {
-      setError("Please send and enter the 6-digit email OTP before registering.");
       return;
     }
 
@@ -155,7 +123,6 @@ function SignUpContent() {
           roll_number: rollNo || null,
           phone: phone || null,
           department_id: departmentId,
-          otp_code: otpCode.trim(),
           verify_with_roster: true,
         }),
       });
@@ -326,20 +293,15 @@ function SignUpContent() {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field>
-                      <FieldLabel htmlFor="student-email">Personal Email (OTP Required)</FieldLabel>
-                      <div className="flex gap-2">
-                        <Input
-                          id="student-email"
-                          type="email"
-                          placeholder="student@gmail.com"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          required
-                        />
-                        <Button type="button" variant="outline" size="sm" onClick={() => void handleSendOtp()} disabled={sendingOtp}>
-                          {sendingOtp ? "Sending..." : otpSent ? "Resend" : "Send OTP"}
-                        </Button>
-                      </div>
+                      <FieldLabel htmlFor="student-email">Personal Email</FieldLabel>
+                      <Input
+                        id="student-email"
+                        type="email"
+                        placeholder="student@gmail.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                      />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="student-phone">Contact No.</FieldLabel>
@@ -352,23 +314,6 @@ function SignUpContent() {
                       />
                     </Field>
                   </div>
-
-                  <Field>
-                    <FieldLabel>6-Digit Email OTP</FieldLabel>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode}>
-                        <InputOTPGroup>
-                          <InputOTPSlot index={0} />
-                          <InputOTPSlot index={1} />
-                          <InputOTPSlot index={2} />
-                          <InputOTPSlot index={3} />
-                          <InputOTPSlot index={4} />
-                          <InputOTPSlot index={5} />
-                        </InputOTPGroup>
-                      </InputOTP>
-                      {otpMessage && <span className="text-xs text-muted-foreground">{otpMessage}</span>}
-                    </div>
-                  </Field>
 
                   <Field>
                     <FieldLabel>Department</FieldLabel>

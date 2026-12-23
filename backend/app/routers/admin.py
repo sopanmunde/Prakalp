@@ -34,7 +34,6 @@ from app.models import (
     Department,
     Division,
     DuplicateCandidate,
-    EmailOtp,
     ExportLog,
     FacultyProfile,
     MarksVisibility,
