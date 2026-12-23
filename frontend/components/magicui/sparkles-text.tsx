@@ -12,15 +12,15 @@ export function SparklesText({
   className?: string;
 }) {
   return (
-    <span className={cn("relative inline-flex items-center gap-1.5", className)}>
+    <span className={cn("relative inline-flex max-w-full flex-wrap items-center justify-center gap-1 sm:gap-1.5", className)}>
       <Sparkles
         aria-hidden="true"
-        className="size-5 shrink-0 text-emerald-400 motion-safe:animate-pulse"
+        className="size-4 shrink-0 text-emerald-400 motion-safe:animate-pulse sm:size-5"
       />
       <span>{children}</span>
       <Sparkles
         aria-hidden="true"
-        className="size-4 shrink-0 text-sky-400 motion-safe:animate-pulse"
+        className="size-3.5 shrink-0 text-sky-400 motion-safe:animate-pulse sm:size-4"
       />
     </span>
   );

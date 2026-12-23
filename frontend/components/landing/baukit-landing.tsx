@@ -267,19 +267,19 @@ export function BaukitLanding() {
   return (
     <div
       style={FLOW_VARS}
-      className="min-h-screen bg-[var(--flow-surface-base)] pb-24 text-[var(--flow-text-primary)] antialiased"
+      className="min-h-screen overflow-x-clip bg-[var(--flow-surface-base)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-[var(--flow-text-primary)] antialiased sm:pb-24"
     >
       {/* Framed Flow Container */}
-      <div className="mx-auto w-full max-w-7xl border-x border-[var(--flow-border-default)]">
+      <div className="mx-auto w-full max-w-7xl border-[var(--flow-border-default)] sm:border-x">
         {/* Hero Section */}
         <section
           id="home"
-          className="relative overflow-hidden border-b border-[var(--flow-border-default)] px-6 py-16 lg:px-12 lg:py-24"
+          className="relative overflow-hidden border-b border-[var(--flow-border-default)] px-4 py-12 sm:px-6 sm:py-16 lg:px-12 lg:py-24"
         >
           <Meteors />
 
           <div className="relative z-10 mx-auto max-w-3xl text-center">
-            <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="text-balance text-[1.85rem] leading-[1.15] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
               Build &amp; Govern{" "}
               <SparklesText>
                 <WordRotate
@@ -294,15 +294,15 @@ export function BaukitLanding() {
               </SparklesText>
             </h1>
 
-            <p className="mx-auto mt-5 min-h-[3.5rem] max-w-2xl text-base leading-relaxed text-[var(--flow-text-secondary)] sm:text-lg">
+            <p className="mx-auto mt-4 min-h-[5.5rem] max-w-2xl text-sm leading-relaxed text-[var(--flow-text-secondary)] sm:mt-5 sm:min-h-[4rem] sm:text-base lg:text-lg">
               <TypingAnimation text="One centralized CPMS for cross-department team registration, 3-proposal PDF review, equal-workload guide allocation, HOD approvals, attendance, and rubric marks." />
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 asChild
                 size="lg"
-                className="group bg-[#f5f2ec] text-[#000000] transition-all duration-150 hover:scale-[1.02] hover:bg-[#c3bdb2] active:scale-[0.98]"
+                className="group w-full bg-[#f5f2ec] text-[#000000] transition-all duration-150 hover:scale-[1.02] hover:bg-[#c3bdb2] active:scale-[0.98] sm:w-auto"
               >
                 <Link href="/dashboard">
                   <AnimatedShinyText className="text-[#000000]">
@@ -315,7 +315,7 @@ export function BaukitLanding() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] transition-all duration-150 hover:scale-[1.02] hover:bg-[var(--flow-surface-strong)] active:scale-[0.98]"
+                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] transition-all duration-150 hover:scale-[1.02] hover:bg-[var(--flow-surface-strong)] active:scale-[0.98] sm:w-auto"
               >
                 <Link href="/sign-up">Register Student Group</Link>
               </Button>
@@ -323,7 +323,7 @@ export function BaukitLanding() {
           </div>
 
           {/* NumberTicker KPI Strip */}
-          <ScrollReveal className="relative z-10 mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ScrollReveal className="relative z-10 mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {[
               { label: "Engineering Branches", num: 28, suffix: "", sub: "Computer, Mech, Civil, Electrical, AI", icon: Building2 },
               { label: "Max Team Size", num: 4, suffix: " Members", sub: "Cycle-scoped unique lock", icon: Users },
@@ -334,11 +334,11 @@ export function BaukitLanding() {
               return (
                 <div
                   key={item.label}
-                  className="rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-4 transition-colors duration-150 hover:border-[var(--flow-border-strong)]"
+                  className="min-w-0 rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-4 transition-colors duration-150 hover:border-[var(--flow-border-strong)]"
                 >
-                  <div className="flex items-center justify-between text-xs text-[var(--flow-text-secondary)]">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--flow-text-secondary)]">
                     <span>{item.label}</span>
-                    <Icon className="size-4 text-[var(--flow-text-primary)]" />
+                    <Icon className="size-4 shrink-0 text-[var(--flow-text-primary)]" />
                   </div>
                   <p className="mt-2 text-2xl font-semibold tabular-nums">
                     <NumberTicker value={item.num} />
@@ -351,13 +351,13 @@ export function BaukitLanding() {
           </ScrollReveal>
 
           {/* Marquee 3D Showcase of All 28 Branches */}
-          <div className="relative z-10 mx-auto mt-10 max-w-5xl overflow-hidden rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-4 [perspective:600px]">
+          <div className="relative z-10 mx-auto mt-8 max-w-5xl overflow-hidden rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2.5 [perspective:600px] sm:mt-10 sm:p-4">
             <div className="space-y-2 [transform:rotateX(14deg)]">
               <Marquee className="py-1 [--duration:28s]">
                 {ALL_28_BRANCHES.slice(0, 14).map((code) => (
                   <span
                     key={code}
-                    className="rounded-lg border border-[var(--flow-border-strong)] bg-black/80 px-3 py-1.5 font-mono text-xs text-[var(--flow-text-primary)]"
+                    className="rounded-lg border border-[var(--flow-border-strong)] bg-black/80 px-2.5 py-1 font-mono text-[11px] text-[var(--flow-text-primary)] sm:px-3 sm:py-1.5 sm:text-xs"
                   >
                     {code}
                   </span>
@@ -367,7 +367,7 @@ export function BaukitLanding() {
                 {ALL_28_BRANCHES.slice(14).map((code) => (
                   <span
                     key={code}
-                    className="rounded-lg border border-[var(--flow-border-strong)] bg-black/80 px-3 py-1.5 font-mono text-xs text-emerald-300"
+                    className="rounded-lg border border-[var(--flow-border-strong)] bg-black/80 px-2.5 py-1 font-mono text-[11px] text-emerald-300 sm:px-3 sm:py-1.5 sm:text-xs"
                   >
                     {code}
                   </span>
@@ -380,7 +380,7 @@ export function BaukitLanding() {
         {/* 5 Engineering Disciplines — Stacked Vertically (One Down One) with Scroll Motion & Borderless Images */}
         <section
           id="showcase"
-          className="border-b border-[var(--flow-border-default)] px-6 py-16 lg:px-12 lg:py-24"
+          className="border-b border-[var(--flow-border-default)] px-4 py-12 sm:px-6 sm:py-16 lg:px-12 lg:py-24"
         >
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
@@ -389,7 +389,7 @@ export function BaukitLanding() {
             >
               5 Engineering Disciplines
             </Badge>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
               Computer, Realistic Car Modeling, AI, Civil &amp; Electrical
             </h2>
             <p className="mt-3 text-sm text-[var(--flow-text-secondary)] sm:text-base">
@@ -397,9 +397,9 @@ export function BaukitLanding() {
             </p>
           </ScrollReveal>
 
-          <div className="mx-auto mt-16 grid max-w-6xl gap-12 lg:grid-cols-12">
+          <div className="mx-auto mt-10 grid max-w-6xl gap-8 sm:mt-14 sm:gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-12">
             {/* Left Scrolling Disciplines (Sticky-Scroll Triggered) */}
-            <div className="space-y-16 lg:col-span-6 lg:space-y-40 lg:py-16">
+            <div className="min-w-0 space-y-10 sm:space-y-14 lg:col-span-6 lg:space-y-40 lg:py-16">
               {PROJECT_TRACKS.map((track, idx) => {
                 const isActive = idx === activeTrackIdx;
                 return (
@@ -414,28 +414,37 @@ export function BaukitLanding() {
                       isActive ? "opacity-100" : "lg:opacity-35 lg:hover:opacity-75"
                     }`}
                   >
-                    <ScrollReveal delayMs={40} className="space-y-4">
-                      {/* Mobile / Tablet inline borderless 3D render */}
-                      <div className="lg:hidden">
+                    <ScrollReveal delayMs={40} className="space-y-3 sm:space-y-4">
+                      {/* Mobile / Tablet inline 3D render */}
+                      <div className="overflow-hidden rounded-[12px] border border-[var(--flow-border-default)] bg-black/80 p-3 sm:p-4 lg:hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={track.image}
                           alt={track.imageAlt}
-                          className="h-64 w-full object-contain sm:h-72"
+                          className="h-48 w-full object-contain sm:h-64 md:h-72"
                         />
                       </div>
 
-                      <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                      <div className="flex flex-wrap items-center gap-2 lg:hidden">
+                        <Badge
+                          variant="outline"
+                          className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] font-mono text-[11px] text-[var(--flow-text-secondary)]"
+                        >
+                          0{idx + 1} / 0{PROJECT_TRACKS.length} · {track.badge}
+                        </Badge>
+                      </div>
+
+                      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl">
                         {track.title}
                       </h3>
-                      <p className="truncate text-sm text-[var(--flow-text-secondary)]">
+                      <p className="text-sm leading-relaxed text-[var(--flow-text-secondary)] sm:text-base">
                         {track.subtitle}
                       </p>
                       <div className="pt-1">
                         <Button
                           asChild
                           size="sm"
-                          className="group bg-[#f5f2ec] text-[#000000] transition-all duration-150 hover:bg-[#c3bdb2]"
+                          className="group w-full bg-[#f5f2ec] text-[#000000] transition-all duration-150 hover:bg-[#c3bdb2] sm:w-auto"
                         >
                           <Link href="/appform">
                             Submit Proposal in This Track
@@ -452,13 +461,13 @@ export function BaukitLanding() {
             {/* Right Sticky Box Card for 3D Images (Desktop) */}
             <div className="hidden lg:block lg:col-span-6">
               <div className="lg:sticky lg:top-28">
-                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-6">
+                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-5 xl:p-6">
                   <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 right-3 text-xs text-[var(--flow-text-secondary)]">+</span>
 
-                  <div className="relative h-[400px] w-full overflow-hidden rounded-[10px] border border-[var(--flow-border-default)] bg-black/80 p-4">
+                  <div className="relative h-[340px] w-full overflow-hidden rounded-[10px] border border-[var(--flow-border-default)] bg-black/80 p-4 xl:h-[400px]">
                     {PROJECT_TRACKS.map((track, idx) => {
                       const isActive = idx === activeTrackIdx;
                       return (
@@ -477,11 +486,11 @@ export function BaukitLanding() {
                     })}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[var(--flow-border-default)] pt-3 text-xs text-[var(--flow-text-secondary)]">
-                    <span className="font-mono text-[var(--flow-text-primary)]">
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--flow-border-default)] pt-3 text-xs text-[var(--flow-text-secondary)]">
+                    <span className="min-w-0 truncate font-mono text-[var(--flow-text-primary)]">
                       0{activeTrackIdx + 1} / 0{PROJECT_TRACKS.length} · {activeTrack.title}
                     </span>
-                    <span className="font-mono">{activeTrack.badge}</span>
+                    <span className="shrink-0 font-mono">{activeTrack.badge}</span>
                   </div>
                 </div>
               </div>
@@ -492,7 +501,7 @@ export function BaukitLanding() {
         {/* How Department Projects Work — Flow 2-Column Sticky Scroll Layout (Images 2–4) */}
         <section
           id="workflow"
-          className="border-b border-[var(--flow-border-default)] px-6 py-16 lg:px-12 lg:py-24"
+          className="border-b border-[var(--flow-border-default)] px-4 py-12 sm:px-6 sm:py-16 lg:px-12 lg:py-24"
         >
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
@@ -501,17 +510,17 @@ export function BaukitLanding() {
             >
               Departments Workflow
             </Badge>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
               How Prakalp Powers Department Projects
             </h2>
-            <p className="mt-3 text-sm text-[var(--flow-text-secondary)]">
+            <p className="mt-3 text-sm text-[var(--flow-text-secondary)] sm:text-base">
               Built to simplify group registration, guide allocation, and final HOD approval across every department.
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 asChild
                 size="sm"
-                className="group bg-[#f5f2ec] text-[#000000] hover:bg-[#c3bdb2]"
+                className="group w-full bg-[#f5f2ec] text-[#000000] hover:bg-[#c3bdb2] sm:w-auto"
               >
                 <Link href="/appform">
                   Start Building Now
@@ -522,25 +531,25 @@ export function BaukitLanding() {
                 asChild
                 size="sm"
                 variant="outline"
-                className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] hover:bg-[var(--flow-surface-strong)]"
+                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] hover:bg-[var(--flow-surface-strong)] sm:w-auto"
               >
                 <Link href="/dashboard">Learn More</Link>
               </Button>
             </div>
           </ScrollReveal>
 
-          <div className="mt-16 grid gap-12 lg:grid-cols-12">
+          <div className="mt-10 grid gap-8 sm:mt-14 sm:gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-12">
             {/* Left Scrolling Steps */}
-            <div className="space-y-16 lg:col-span-6">
+            <div className="min-w-0 space-y-8 sm:space-y-12 lg:col-span-6 lg:space-y-16">
               {DEPT_WORKFLOW_STEPS.map((step, i) => {
                 const Icon = step.icon;
                 return (
                   <ScrollReveal key={step.title} delayMs={i * 40} className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex size-9 items-center justify-center rounded-lg border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)]">
+                    <div className="flex items-start gap-3 sm:items-center">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)]">
                         <Icon className="size-4 text-emerald-400" />
                       </div>
-                      <h3 className="text-lg font-semibold">{step.title}</h3>
+                      <h3 className="text-base font-semibold sm:text-lg">{step.title}</h3>
                     </div>
                     <p className="text-sm leading-relaxed text-[var(--flow-text-secondary)]">
                       {step.desc}
@@ -551,43 +560,45 @@ export function BaukitLanding() {
             </div>
 
             {/* Right Sticky Preview Card with Corner Crosshairs */}
-            <div className="lg:col-span-6">
+            <div className="min-w-0 lg:col-span-6">
               <div className="lg:sticky lg:top-24">
-                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-6">
+                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-4 sm:p-6">
                   <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 right-3 text-xs text-[var(--flow-text-secondary)]">+</span>
 
-                  <div className="relative flex h-64 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--flow-border-default)] bg-black/80">
-                    <div className="z-10 flex size-14 items-center justify-center rounded-2xl border border-[var(--flow-border-strong)] bg-black">
-                      <GraduationCap className="size-6 text-emerald-400" />
+                  <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--flow-border-default)] bg-black/80 sm:h-64">
+                    <div className="relative flex h-64 w-full scale-[0.82] items-center justify-center sm:scale-100">
+                      <div className="z-10 flex size-14 items-center justify-center rounded-2xl border border-[var(--flow-border-strong)] bg-black">
+                        <GraduationCap className="size-6 text-emerald-400" />
+                      </div>
+                      <OrbitingCircles radius={64} duration={18}>
+                        <Cpu className="size-4 text-sky-400" />
+                        <Car className="size-4 text-amber-400" />
+                        <Sparkles className="size-4 text-violet-400" />
+                      </OrbitingCircles>
+                      <OrbitingCircles radius={105} duration={26} reverse>
+                        <Compass className="size-4 text-emerald-400" />
+                        <Zap className="size-4 text-rose-400" />
+                        <ShieldCheck className="size-4 text-sky-300" />
+                        <BookOpenCheck className="size-4 text-amber-300" />
+                      </OrbitingCircles>
                     </div>
-                    <OrbitingCircles radius={64} duration={18}>
-                      <Cpu className="size-4 text-sky-400" />
-                      <Car className="size-4 text-amber-400" />
-                      <Sparkles className="size-4 text-violet-400" />
-                    </OrbitingCircles>
-                    <OrbitingCircles radius={105} duration={26} reverse>
-                      <Compass className="size-4 text-emerald-400" />
-                      <Zap className="size-4 text-rose-400" />
-                      <ShieldCheck className="size-4 text-sky-300" />
-                      <BookOpenCheck className="size-4 text-amber-300" />
-                    </OrbitingCircles>
                   </div>
 
-                  <div className="mt-5 space-y-3">
-                    <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-medium">
-                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 p-2">
+                  <div className="mt-4 space-y-3 sm:mt-5">
+                    <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-medium sm:grid-cols-4">
+                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 px-2 py-2">
                         Submitted
                       </div>
-                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 p-2">
+                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 px-2 py-2">
                         Coordinator
                       </div>
-                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 p-2">
+                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 px-2 py-2">
                         Guide
                       </div>
-                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 p-2 text-emerald-300">
+                      <div className="rounded-lg border border-[var(--flow-border-default)] bg-black/70 px-2 py-2 text-emerald-300">
                         Approved
                       </div>
                     </div>
@@ -602,7 +613,7 @@ export function BaukitLanding() {
         {/* FAQ — Exact Flow 2-Column Layout (Image 5) */}
         <section
           id="faq"
-          className="border-b border-[var(--flow-border-default)] px-6 py-16 lg:px-12 lg:py-24"
+          className="border-b border-[var(--flow-border-default)] px-4 py-12 sm:px-6 sm:py-16 lg:px-12 lg:py-24"
         >
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
@@ -611,16 +622,16 @@ export function BaukitLanding() {
             >
               FAQ
             </Badge>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
               Frequently asked questions
             </h2>
-            <p className="mt-3 text-sm text-[var(--flow-text-secondary)]">
+            <p className="mt-3 text-sm text-[var(--flow-text-secondary)] sm:text-base">
               Quick answers to help you understand how Prakalp powers your institution&apos;s project lifecycle.
             </p>
           </ScrollReveal>
 
-          <ScrollReveal className="mt-12 grid items-start gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-6">
+          <ScrollReveal className="mt-8 grid items-start gap-6 sm:mt-12 sm:gap-8 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-6">
               <Accordion type="single" collapsible className="w-full">
                 {FAQS.map((item, idx) => (
                   <AccordionItem
@@ -631,7 +642,7 @@ export function BaukitLanding() {
                     <AccordionTrigger className="text-left text-sm font-medium">
                       {item.q}
                     </AccordionTrigger>
-                    <AccordionContent className="text-xs leading-relaxed text-[var(--flow-text-secondary)]">
+                    <AccordionContent className="text-xs leading-relaxed text-[var(--flow-text-secondary)] sm:text-sm">
                       {item.a}
                     </AccordionContent>
                   </AccordionItem>
@@ -639,37 +650,37 @@ export function BaukitLanding() {
               </Accordion>
             </div>
 
-            <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-5 lg:col-span-6">
+            <div className="relative min-w-0 rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-4 sm:p-5 lg:col-span-6">
               <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
               <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
               <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
               <span className="absolute bottom-3 right-3 text-xs text-[var(--flow-text-secondary)]">+</span>
 
-              <div className="space-y-4 rounded-[10px] border border-[var(--flow-border-default)] bg-black/80 p-5">
-                <div className="flex items-center justify-between">
-                  <div>
+              <div className="space-y-4 rounded-[10px] border border-[var(--flow-border-default)] bg-black/80 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold">Live Institutional Governance</p>
                     <p className="text-xs text-[var(--flow-text-secondary)]">
                       Real-time PostgreSQL + FastAPI RBAC metrics
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-400">
+                  <Badge variant="outline" className="shrink-0 border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-400">
                     Active Cycle
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-3">
-                    <p className="text-lg font-bold tabular-nums">28</p>
-                    <p className="text-[11px] text-[var(--flow-text-secondary)]">Branches</p>
+                <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                    <p className="text-base font-bold tabular-nums sm:text-lg">28</p>
+                    <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">Branches</p>
                   </div>
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-3">
-                    <p className="text-lg font-bold tabular-nums">6</p>
-                    <p className="text-[11px] text-[var(--flow-text-secondary)]">RBAC Roles</p>
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                    <p className="text-base font-bold tabular-nums sm:text-lg">6</p>
+                    <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">RBAC Roles</p>
                   </div>
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-3">
-                    <p className="text-lg font-bold tabular-nums">48h</p>
-                    <p className="text-[11px] text-[var(--flow-text-secondary)]">Edit Window</p>
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                    <p className="text-base font-bold tabular-nums sm:text-lg">48h</p>
+                    <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">Edit Window</p>
                   </div>
                 </div>
               </div>
@@ -678,21 +689,21 @@ export function BaukitLanding() {
         </section>
 
         {/* Bottom CTA Banner (Exact Flow Layout with Side Leaf Design) */}
-        <section className="relative border-b border-[var(--flow-border-default)] px-6 pt-20 pb-16 lg:px-12">
+        <section className="relative border-b border-[var(--flow-border-default)] px-4 pt-12 pb-12 sm:px-6 sm:pt-20 sm:pb-16 lg:px-12">
           {/* Subtle dotted backdrop fading behind the CTA card */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(rgba(255,255,255,0.18)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(to_bottom,transparent,black_50%,transparent)]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(rgba(255,255,255,0.18)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(to_bottom,transparent,black_50%,transparent)] sm:h-56"
           />
           <ScrollReveal>
-            <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#1b1b1b] px-6 py-16 text-center shadow-2xl">
+            <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#1b1b1b] px-4 py-10 text-center shadow-2xl sm:px-8 sm:py-14 lg:py-16">
               <BorderBeam size={260} duration={14} />
 
               {/* Left Side Leaf Design */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 180 200"
-                className="pointer-events-none absolute -bottom-2 left-0 h-44 w-40 text-white/[0.14] sm:h-52 sm:w-48"
+                className="pointer-events-none absolute -bottom-2 left-0 h-28 w-24 text-white/[0.1] sm:h-48 sm:w-44 sm:text-white/[0.14] lg:h-52 lg:w-48"
                 fill="currentColor"
               >
                 <path d="M18 18 C82 18 134 38 156 84 C112 88 70 84 36 58 C24 48 18 34 18 18 Z" />
@@ -703,7 +714,7 @@ export function BaukitLanding() {
               <svg
                 aria-hidden="true"
                 viewBox="0 0 180 200"
-                className="pointer-events-none absolute -bottom-2 right-0 h-44 w-40 -scale-x-100 text-white/[0.14] sm:h-52 sm:w-48"
+                className="pointer-events-none absolute -bottom-2 right-0 h-28 w-24 -scale-x-100 text-white/[0.1] sm:h-48 sm:w-44 sm:text-white/[0.14] lg:h-52 lg:w-48"
                 fill="currentColor"
               >
                 <path d="M18 18 C82 18 134 38 156 84 C112 88 70 84 36 58 C24 48 18 34 18 18 Z" />
@@ -711,26 +722,26 @@ export function BaukitLanding() {
               </svg>
 
               <div className="relative z-10">
-                <h2 className="text-3xl font-semibold tracking-tight text-[#f5f2ec] sm:text-4xl">
+                <h2 className="text-balance text-2xl font-semibold tracking-tight text-[#f5f2ec] sm:text-3xl lg:text-4xl">
                   Take Control of Your College Projects
                 </h2>
-                <p className="mx-auto mt-3 max-w-xl text-xs text-[var(--flow-text-secondary)] sm:text-sm">
+                <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-[var(--flow-text-secondary)] sm:text-sm">
                   Join Prakalp and get a complete overview of your student teams, proposals, guide allocations, and evaluations from one unified dashboard.
                 </p>
                 <form
                   action="/sign-up"
-                  className="mx-auto mt-8 flex max-w-md items-center gap-2 rounded-xl border border-white/15 bg-black/90 p-1.5"
+                  className="mx-auto mt-6 flex max-w-md flex-col gap-2 rounded-xl border border-white/15 bg-black/90 p-1.5 sm:mt-8 sm:flex-row sm:items-center"
                 >
                   <Input
                     type="email"
                     placeholder="Your institutional email"
                     aria-label="Your institutional email"
-                    className="border-0 bg-transparent text-xs text-[#f5f2ec] placeholder:text-[var(--flow-text-secondary)] focus-visible:ring-0"
+                    className="min-w-0 flex-1 border-0 bg-transparent text-base text-[#f5f2ec] placeholder:text-[var(--flow-text-secondary)] focus-visible:ring-0 sm:text-xs"
                   />
                   <Button
                     type="submit"
                     size="sm"
-                    className="shrink-0 rounded-lg bg-[#f5f2ec] px-4 text-xs font-medium text-[#000000] hover:bg-[#d8d3c9]"
+                    className="w-full shrink-0 rounded-lg bg-[#f5f2ec] px-4 text-xs font-medium text-[#000000] hover:bg-[#d8d3c9] sm:w-auto"
                   >
                     Get started
                   </Button>
@@ -741,19 +752,19 @@ export function BaukitLanding() {
         </section>
 
         {/* Multi-Column Flow Footer (Exact Image 5 Layout) */}
-        <footer className="px-6 py-12 lg:px-12">
-          <div className="grid gap-10 md:grid-cols-12">
-            <div className="space-y-3 md:col-span-4">
+        <footer className="px-4 py-10 sm:px-6 sm:py-12 lg:px-12">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-12 md:gap-10">
+            <div className="space-y-3 sm:col-span-2 md:col-span-4">
               <div className="flex items-center gap-2 text-base font-semibold">
-                <FolderKanban className="size-5 text-emerald-400" />
+                <FolderKanban className="size-5 shrink-0 text-emerald-400" />
                 <span>Prakalp</span>
               </div>
-              <p className="text-xs leading-relaxed text-[var(--flow-text-secondary)]">
+              <p className="max-w-sm text-xs leading-relaxed text-[var(--flow-text-secondary)]">
                 Prakalp centralizes student group formation, 3-proposal PDF review, equal-workload guide allocation, and final marks governance.
               </p>
             </div>
 
-            <div className="space-y-2.5 text-xs md:col-span-2">
+            <div className="space-y-2.5 text-xs sm:col-span-1 md:col-span-2">
               <p className="font-semibold text-[var(--flow-text-primary)]">Platform</p>
               <ul className="space-y-2 text-[var(--flow-text-secondary)]">
                 <li><Link href="/#showcase" className="hover:text-[var(--flow-text-primary)]">Disciplines</Link></li>
@@ -763,7 +774,7 @@ export function BaukitLanding() {
               </ul>
             </div>
 
-            <div className="space-y-2.5 text-xs md:col-span-2">
+            <div className="space-y-2.5 text-xs sm:col-span-1 md:col-span-2">
               <p className="font-semibold text-[var(--flow-text-primary)]">Workspaces</p>
               <ul className="space-y-2 text-[var(--flow-text-secondary)]">
                 <li><Link href="/dashboard/student" className="hover:text-[var(--flow-text-primary)]">Student</Link></li>
@@ -773,16 +784,16 @@ export function BaukitLanding() {
               </ul>
             </div>
 
-            <div className="space-y-3 text-xs md:col-span-4">
+            <div className="space-y-3 text-xs sm:col-span-2 md:col-span-4">
               <p className="font-semibold text-[var(--flow-text-primary)]">Quick Access</p>
               <p className="text-[var(--flow-text-secondary)]">
                 Jump directly into your institutional workspace or register a new project team.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild size="sm" variant="outline" className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-xs">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <Button asChild size="sm" variant="outline" className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-xs sm:w-auto">
                   <Link href="/sign-in">Sign In</Link>
                 </Button>
-                <Button asChild size="sm" className="bg-[#f5f2ec] text-[#000000] hover:bg-[#c3bdb2] text-xs">
+                <Button asChild size="sm" className="w-full bg-[#f5f2ec] text-[#000000] hover:bg-[#c3bdb2] text-xs sm:w-auto">
                   <Link href="/dashboard">Open Dashboard</Link>
                 </Button>
               </div>
@@ -790,10 +801,10 @@ export function BaukitLanding() {
           </div>
 
           {/* Outlined Architectural Brand Wordmark */}
-          <div className="mt-14 select-none overflow-hidden pb-4" aria-hidden="true">
+          <div className="mt-10 select-none overflow-hidden pb-2 sm:mt-14 sm:pb-4" aria-hidden="true">
             <svg
               viewBox="0 0 1120 195"
-              className="w-full h-auto"
+              className="h-auto w-full max-w-full"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
@@ -825,9 +836,9 @@ export function BaukitLanding() {
             </svg>
           </div>
 
-          <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-[var(--flow-border-default)] pt-6 text-xs text-[var(--flow-text-secondary)] sm:flex-row">
+          <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-[var(--flow-border-default)] pt-6 text-center text-xs text-[var(--flow-text-secondary)] sm:flex-row sm:text-left">
             <p>Copyright © 2026 Prakalp. All rights reserved.</p>
-            <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:justify-end sm:gap-6">
               <Link href="/#showcase" className="hover:text-[var(--flow-text-primary)]">Disciplines</Link>
               <Link href="/#workflow" className="hover:text-[var(--flow-text-primary)]">Departments</Link>
               <Link href="/appform" className="hover:text-[var(--flow-text-primary)]">Proposal Form</Link>
