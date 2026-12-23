@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.email_service import send_email_notification
@@ -25,6 +25,7 @@ from app.deps import (
     record_audit,
     require_permission,
     serialize_user,
+    serialize_users_bulk,
     user_has_role,
 )
 from app.models import (
@@ -141,12 +142,21 @@ def list_users(
     if department_id is not None and scoped_ids is not None:
         assert_department_scope(db, current_user, department_id)
 
-    users = list(db.scalars(select(User).order_by(User.created_at.desc())).all())
+    users = list(
+        db.scalars(
+            select(User)
+            .options(
+                selectinload(User.department),
+                selectinload(User.role_assignments).selectinload(UserRoleAssignment.role),
+            )
+            .order_by(User.created_at.desc())
+        ).all()
+    )
     if scoped_ids is not None:
         users = [u for u in users if u.department_id in scoped_ids]
     if department_id is not None:
         users = [u for u in users if u.department_id == department_id]
-    result = [serialize_user(db, u) for u in users]
+    result = serialize_users_bulk(db, users)
     if role:
         result = [u for u in result if role in u.roles]
     if status_filter:

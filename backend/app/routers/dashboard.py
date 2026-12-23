@@ -1,4 +1,4 @@
-﻿"""Role-scoped dashboard metrics, analytics, and workspace summaries."""
+"""Role-scoped dashboard metrics, analytics, and workspace summaries."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.deps import get_role_names, get_scoped_department_ids, require_permission, serialize_group, serialize_project, serialize_user, user_belongs_to_group, user_has_role
-from app.models import Group, GroupMember, Project, ProjectStatus, User, UserStatus
+from app.deps import _filter_active_role_assignments, get_role_names, get_scoped_department_ids, require_permission, serialize_group, serialize_project, serialize_users_bulk, user_belongs_to_group
+from app.models import Group, GroupMember, GuideAllocation, GuidePreference, Project, ProjectStatus, User, UserRoleAssignment, UserStatus
 from app.schemas import DashboardSummaryResponse, StatusBreakdownItem, TrendPoint
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -20,16 +20,18 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 def get_dashboard_summary(current_user: User = Depends(require_permission("dashboard.read")), db: Session = Depends(get_db)) -> DashboardSummaryResponse:
     all_groups = db.scalars(
         select(Group)
-        .options(selectinload(Group.members).selectinload(GroupMember.user), selectinload(Group.projects), selectinload(Group.guide_allocations))
+        .options(selectinload(Group.department), selectinload(Group.members).selectinload(GroupMember.user).selectinload(User.student_profile), selectinload(Group.members).selectinload(GroupMember.user).selectinload(User.department), selectinload(Group.projects), selectinload(Group.guide_allocations).selectinload(GuideAllocation.faculty), selectinload(Group.guide_preferences).selectinload(GuidePreference.faculty).selectinload(User.department), selectinload(Group.workflow_events))
         .order_by(Group.created_at.desc())
     ).all()
 
+    caller_roles = get_role_names(db, current_user)
+    caller_role_set = set(caller_roles)
     scoped_ids = get_scoped_department_ids(db, current_user)
     if scoped_ids is None:
         visible_groups = list(all_groups)
-    elif user_has_role(db, current_user, "HOD", "COORDINATOR"):
+    elif caller_role_set & {"HOD", "COORDINATOR"}:
         visible_groups = [g for g in all_groups if g.department_id in scoped_ids]
-    elif user_has_role(db, current_user, "FACULTY"):
+    elif "FACULTY" in caller_role_set:
         visible_groups = [g for g in all_groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible_groups = [g for g in all_groups if user_belongs_to_group(current_user, g)]
@@ -47,14 +49,14 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
     total_users = 0
     pending_approvals = 0
     mentors: list[User] = []
-    if user_has_role(db, current_user, "ADMIN", "PRINCIPAL", "HOD", "COORDINATOR"):
-        all_users = list(db.scalars(select(User)).all())
+    if caller_role_set & {"ADMIN", "PRINCIPAL", "HOD", "COORDINATOR"}:
+        all_users = list(db.scalars(select(User).options(selectinload(User.department), selectinload(User.role_assignments).selectinload(UserRoleAssignment.role))).all())
         if scoped_ids is not None:
             all_users = [u for u in all_users if u.department_id in scoped_ids]
         total_users = len(all_users)
         pending_approvals = sum(1 for u in all_users if u.status == UserStatus.PENDING)
         for u in all_users:
-            names = get_role_names(db, u)
+            names = [r.role.name for r in _filter_active_role_assignments(list(u.role_assignments)) if r.role]
             if "FACULTY" in names and u.status == UserStatus.ACTIVE:
                 mentors.append(u)
     else:
@@ -68,7 +70,7 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
         TrendPoint(period="Current", submissions=total_count, approvals=approved_count),
     ]
 
-    role = (get_role_names(db, current_user) or ["STUDENT"])[0]
+    role = (caller_roles or ["STUDENT"])[0]
     primary = next((r.role.name for r in current_user.role_assignments if r.is_primary), role)
 
     return DashboardSummaryResponse(
@@ -84,5 +86,5 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
         trend=trend,
         recent_projects=[serialize_project(p) for p in visible_projects[:25]],
         groups=[serialize_group(g) for g in visible_groups],
-        mentors=[serialize_user(db, m) for m in mentors],
+        mentors=serialize_users_bulk(db, mentors),
     )
