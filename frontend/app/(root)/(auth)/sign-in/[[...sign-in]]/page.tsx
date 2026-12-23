@@ -42,7 +42,6 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Kbd } from "@/components/ui/kbd";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -69,12 +68,9 @@ function SignInContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleChoices, setRoleChoices] = useState<string[] | null>(null);
-  const [otpRequired, setOtpRequired] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function submitCredentials(selectedRoleValue: string, otpVal?: string) {
+  async function submitCredentials(selectedRoleValue: string) {
     setError(null);
     setLoading(true);
 
@@ -83,7 +79,6 @@ function SignInContent() {
         email,
         password,
         role: selectedRoleValue,
-        otp_code: otpVal ?? otpCode,
         redirect: false,
       });
 
@@ -93,13 +88,6 @@ function SignInContent() {
           const rolesList = code.replace("ROLE_SELECTION_REQUIRED:", "").split(",").filter(Boolean);
           setRoleChoices(rolesList);
           setRole(rolesList[0] ?? "");
-          setLoading(false);
-          return;
-        }
-        if (code.startsWith("EMAIL_OTP_REQUIRED:")) {
-          const hint = code.replace("EMAIL_OTP_REQUIRED:", "").trim();
-          setOtpRequired(true);
-          setDevOtpHint(hint || null);
           setLoading(false);
           return;
         }
@@ -181,37 +169,6 @@ function SignInContent() {
                   </RadioGroup>
                   <Button type="button" size="sm" onClick={() => void submitCredentials(role)} disabled={!role || loading}>
                     Continue as {role}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {otpRequired && (
-              <Alert className="mb-4 border-primary/40 bg-primary/5">
-                <KeyRound className="size-4 text-primary" />
-                <AlertTitle>Email Verification Code (Admin / Principal / HOD)</AlertTitle>
-                <AlertDescription className="mt-2 space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    Enter the 6-digit security code sent to your email.
-                    {devOtpHint ? ` (Dev code: ${devOtpHint})` : ""}
-                  </p>
-                  <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode}>
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                      <InputOTPSlot index={4} />
-                      <InputOTPSlot index={5} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => void submitCredentials(role, otpCode)}
-                    disabled={otpCode.length < 6 || loading}
-                  >
-                    Verify &amp; Sign In
                   </Button>
                 </AlertDescription>
               </Alert>

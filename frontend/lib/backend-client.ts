@@ -827,16 +827,6 @@ export const cpmsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  sendOtp: (payload: { email: string; purpose?: "REGISTER" | "LOGIN" }) =>
-    apiFetch<{ message: string; expires_in_minutes: number; dev_otp?: string }>("/auth/send-otp", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-  verifyOtp: (payload: { email: string; otp_code: string; purpose?: "REGISTER" | "LOGIN" }) =>
-    apiFetch<{ verified: boolean }>("/auth/verify-otp", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
   setPassword: (payload: { email: string; token: string; new_password: string }) =>
     apiFetch<{ message: string }>("/auth/set-password", {
       method: "POST",

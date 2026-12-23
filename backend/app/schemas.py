@@ -40,19 +40,7 @@ class RegisterStudentRequest(BaseModel):
     department_id: uuid.UUID | None = None
     roll_number: str | None = Field(default=None, max_length=64)
     phone: str | None = Field(default=None, max_length=32)
-    otp_code: str | None = Field(default=None, max_length=12)
     verify_with_roster: bool = False
-
-
-class SendOtpRequest(BaseModel):
-    email: EmailStr
-    purpose: str = Field(default="REGISTER", pattern="^(REGISTER|LOGIN)$")
-
-
-class VerifyOtpRequest(BaseModel):
-    email: EmailStr
-    code: str = Field(min_length=4, max_length=12)
-    purpose: str = Field(default="REGISTER", pattern="^(REGISTER|LOGIN)$")
 
 
 class RequestElevatedAccountRequest(BaseModel):
@@ -69,8 +57,6 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     selected_role: str | None = None
     require_role_choice: bool = False
-    otp_code: str | None = Field(default=None, max_length=12)
-    require_2fa: bool = False
 
 
 class SetPasswordRequest(BaseModel):

@@ -3,29 +3,22 @@ import openpyxl
 from fastapi.testclient import TestClient
 
 
-def test_otp_and_dual_role_choice_and_divisions(client: TestClient):
+def test_roster_registration_and_retention_and_import(client: TestClient):
     from tests.conftest import login_as
 
     admin_headers = login_as(client, "admin@prakalp.edu")
 
-    # Send OTP for student registration
-    otp_res = client.post("/api/v1/auth/send-otp", json={"email": "otpstudent@gmail.com", "purpose": "REGISTER"})
-    assert otp_res.status_code == 200, otp_res.text
-    dev_otp = otp_res.json().get("dev_otp")
-    assert dev_otp and len(dev_otp) == 6
-
-    # Unmatched roster student -> PENDING
+    # Unmatched roster student -> PENDING (no OTP required)
     depts = client.get("/api/v1/auth/departments").json()
     dept_id = depts[0]["id"]
     reg_res = client.post(
         "/api/v1/auth/register",
         json={
-            "full_name": "OTP Unmatched Student",
-            "email": "otpstudent@gmail.com",
+            "full_name": "Unmatched Student",
+            "email": "unmatchedstudent@gmail.com",
             "password": "Password123!",
             "department_id": dept_id,
             "roll_number": "UNMATCHED-999",
-            "otp_code": dev_otp,
             "verify_with_roster": True,
         },
     )
@@ -85,22 +78,16 @@ def test_hod_group_size_and_public_connect_consent(client: TestClient):
     # Seeded coordinator has COORDINATOR (+ possibly FACULTY); either 200 or 409 ROLE_SELECTION_REQUIRED is valid
     assert coord_login.status_code in (200, 409), coord_login.text
 
-    # 2FA OTP check for Admin login
-    two_fa_challenge = client.post(
+    # Admin login succeeds directly without OTP challenge
+    admin_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@prakalp.edu", "password": "Password123!", "require_2fa": True},
+        json={"email": "admin@prakalp.edu", "password": "Password123!"},
     )
-    assert two_fa_challenge.status_code == 409, two_fa_challenge.text
-    detail = two_fa_challenge.json()["detail"]
-    assert detail["code"] == "EMAIL_OTP_REQUIRED"
-    dev_2fa = detail.get("dev_otp")
-    assert dev_2fa and len(dev_2fa) == 6
+    assert admin_login.status_code == 200, admin_login.text
 
-    two_fa_ok = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@prakalp.edu", "password": "Password123!", "require_2fa": True, "otp_code": dev_2fa},
-    )
-    assert two_fa_ok.status_code == 200, two_fa_ok.text
+    # Removed OTP endpoints return 404
+    assert client.post("/api/v1/auth/send-otp", json={"email": "admin@prakalp.edu"}).status_code == 404
+    assert client.post("/api/v1/auth/verify-otp", json={"email": "admin@prakalp.edu", "code": "123456"}).status_code == 404
 
     # Resend 2-day one-time password setup link & verify one-time use
     admin_headers = login_as(client, "admin@prakalp.edu")
