@@ -328,3 +328,27 @@ def test_audit_08_proxy_validates_path_segments() -> None:
     source = (Path(__file__).resolve().parents[2] / "frontend" / "app" / "api" / "backend" / "[...path]" / "route.ts").read_text(encoding="utf-8")
     assert 'segment === ".."' in source
     assert "targetUrl.pathname" in source
+
+
+def test_audit_09_backend_sets_security_headers(client: TestClient) -> None:
+    res = client.get("/api/v1/auth/departments")
+    assert res.status_code == 200
+    assert res.headers.get("x-content-type-options") == "nosniff"
+    assert res.headers.get("x-frame-options") == "DENY"
+    assert "max-age=" in res.headers.get("strict-transport-security", "")
+    assert "default-src" in res.headers.get("content-security-policy-report-only", "")
+    assert res.headers.get("referrer-policy")
+
+
+def test_audit_09_next_config_sets_security_headers() -> None:
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "next.config.ts").read_text(encoding="utf-8")
+    for header in (
+        "Strict-Transport-Security",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "Content-Security-Policy-Report-Only",
+        "Referrer-Policy",
+    ):
+        assert header in source
