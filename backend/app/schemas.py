@@ -40,7 +40,7 @@ class RegisterStudentRequest(BaseModel):
     department_id: uuid.UUID | None = None
     roll_number: str | None = Field(default=None, max_length=64)
     phone: str | None = Field(default=None, max_length=32)
-    verify_with_roster: bool = False
+    verify_with_roster: bool = True
 
 
 class RequestElevatedAccountRequest(BaseModel):

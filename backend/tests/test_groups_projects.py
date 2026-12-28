@@ -18,6 +18,7 @@ def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
         "full_name": "Arjun Mehta",
         "roll_number": "CSE-2026-086",
         "department_id": department_id,
+        "verify_with_roster": False,
     })
     assert leader.status_code == 201, leader.text
     leader_headers = {"Authorization": f"Bearer {leader.json()['access_token']}"}
@@ -32,6 +33,7 @@ def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
         "full_name": "Riya Kulkarni",
         "roll_number": "CSE-2026-088",
         "department_id": department_id,
+        "verify_with_roster": False,
     })
     assert reg.status_code == 201, reg.text
     student_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}

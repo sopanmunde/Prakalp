@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import login_as
 
 
-def test_student_open_registration_creates_active_student(client: TestClient) -> None:
+def test_student_registration_defaults_to_roster_verification(client: TestClient) -> None:
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -16,6 +16,23 @@ def test_student_open_registration_creates_active_student(client: TestClient) ->
             "full_name": "Meera Nair",
             "roll_number": "CSE-2026-099",
             "phone": "+919876543210",
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["user"]["primary_role"] == "STUDENT"
+    assert body["user"]["status"] == "PENDING"
+
+
+def test_explicit_roster_bypass_creates_active_student(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "bypass.student@prakalp.edu",
+            "password": "StrongPassword123!",
+            "full_name": "Rahul Verma",
+            "roll_number": "CSE-2026-098",
+            "verify_with_roster": False,
         },
     )
     assert response.status_code == 201, response.text
