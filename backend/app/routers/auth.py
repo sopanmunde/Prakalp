@@ -341,16 +341,25 @@ def get_my_profile(current_user: User = Depends(get_current_user), db: Session =
 
 @router.patch("/profile", response_model=StudentProfileOut)
 def update_my_profile(payload: StudentProfileUpdateRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> StudentProfileOut:
+    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+    immutable_detail = "Department and roll number are locked after the first save; contact a coordinator or admin."
+
+    if payload.department_id is not None:
+        if current_user.department_id is not None and payload.department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=immutable_detail)
+        if not db.get(Department, payload.department_id):
+            raise HTTPException(status_code=404, detail="Department not found.")
+        current_user.department_id = payload.department_id
+    if payload.roll_number is not None:
+        roll = payload.roll_number.strip()
+        if prof and prof.roll_number and roll != prof.roll_number:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=immutable_detail)
+
     if payload.full_name is not None:
         current_user.full_name = payload.full_name.strip()
     if payload.phone is not None:
         current_user.phone = payload.phone.strip()
-    if payload.department_id is not None:
-        if not db.get(Department, payload.department_id):
-            raise HTTPException(status_code=404, detail="Department not found.")
-        current_user.department_id = payload.department_id
 
-    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
     if not prof:
         prof = StudentProfile(user_id=current_user.id, roll_number=(payload.roll_number or "").strip(), department_id=current_user.department_id)
         db.add(prof)

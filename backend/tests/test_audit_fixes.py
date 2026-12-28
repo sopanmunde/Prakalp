@@ -195,3 +195,48 @@ def test_audit_04_login_rate_limit_cannot_be_bypassed_by_spoofed_xff(client: Tes
     row = db_session.scalar(select(LoginRateLimit).where(LoginRateLimit.rate_key.like("%bruteforce.audit@prakalp.edu")))
     assert row is not None
     assert row.locked_until is not None
+
+
+def test_audit_05_profile_locks_department_and_roll_after_first_save(client: TestClient) -> None:
+    """A student must not self-change department or roll number once set."""
+    depts = client.get("/api/v1/auth/departments").json()
+    cse = next(d for d in depts if d["code"] == "CSE")
+    ece = next(d for d in depts if d["code"] == "ECE")
+    student = login_as(client, "student@prakalp.edu")
+
+    forbidden = client.patch(
+        "/api/v1/auth/profile",
+        headers=student,
+        json={"department_id": ece["id"], "roll_number": "AUDIT-999"},
+    )
+    assert forbidden.status_code == 403, forbidden.text
+
+    allowed = client.patch("/api/v1/auth/profile", headers=student, json={"phone": "+919999999999"})
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["department_id"] == cse["id"]
+    assert allowed.json()["roll_number"] == "CSE-2026-014"
+
+    # A newly registered user with no department/roll can save them exactly once.
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "profile.first.save@prakalp.edu",
+            "password": "StrongPassword123!",
+            "full_name": "First Save Student",
+            "verify_with_roster": False,
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    first = client.patch(
+        "/api/v1/auth/profile",
+        headers=headers,
+        json={"department_id": cse["id"], "roll_number": "CSE-2026-777"},
+    )
+    assert first.status_code == 200, first.text
+    second = client.patch(
+        "/api/v1/auth/profile",
+        headers=headers,
+        json={"department_id": ece["id"], "roll_number": "ECE-2026-777"},
+    )
+    assert second.status_code == 403
