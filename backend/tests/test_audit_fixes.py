@@ -309,3 +309,13 @@ def test_audit_06_retention_archives_audits_and_deletes_confirmed_file(client: T
     assert not pdf.exists()
     archived = db_session.get(AuditLog, old_log_id)
     assert archived is not None and archived.archived is True
+
+
+def test_audit_07_ai_action_requires_auth_and_caps_input() -> None:
+    """AI server action must require a session, bound input, and check its output."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "ai" / "flows" / "plagiarism-check-and-abstract-improver.ts").read_text(encoding="utf-8")
+    assert "auth()" in source
+    assert ".max(" in source
+    assert "return output!" not in source
