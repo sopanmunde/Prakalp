@@ -352,3 +352,24 @@ def test_audit_09_next_config_sets_security_headers() -> None:
         "Referrer-Policy",
     ):
         assert header in source
+
+
+def test_audit_10_unassigned_students_registered_once_with_access_control(client: TestClient) -> None:
+    """Only one /unassigned-students route exists and it enforces roles."""
+    from app.routers.groups import router
+
+    matches = [
+        route for route in router.routes
+        if getattr(route, "path", "") == "/groups/unassigned-students"
+    ]
+    assert len(matches) == 1
+
+    student = login_as(client, "student@prakalp.edu")
+    coordinator = login_as(client, "coordinator.cse@prakalp.edu")
+    principal = login_as(client, "principal@prakalp.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+
+    assert client.get("/api/v1/groups/unassigned-students", headers=student).status_code == 403
+    assert client.get("/api/v1/groups/unassigned-students", headers=principal).status_code == 403
+    assert client.get("/api/v1/groups/unassigned-students", headers=coordinator).status_code == 200
+    assert client.get("/api/v1/groups/unassigned-students", headers=admin).status_code == 200

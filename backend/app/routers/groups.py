@@ -373,23 +373,6 @@ def list_faculty_guides(
     return out
 
 
-@router.get("/unassigned-students", response_model=list[EligibleStudentOut])
-def list_unassigned_students(
-    department_id: uuid.UUID | None = None,
-    q: str | None = None,
-    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN")),
-    db: Session = Depends(get_db),
-) -> list[EligibleStudentOut]:
-    scoped = get_scoped_department_ids(db, current_user)
-    target_dept = department_id
-    if scoped is not None:
-        if target_dept is not None and target_dept not in scoped:
-            raise HTTPException(status_code=403, detail="Department out of scope.")
-        if target_dept is None and scoped:
-            target_dept = next(iter(scoped))
-    return list_eligible_students(q=q, department_id=target_dept, current_user=current_user, db=db)
-
-
 @router.post("/auto-assign-suggest", response_model=list[GuideAutoAssignSuggestionOut])
 def suggest_equal_workload_guides(
     payload: GuideAutoAssignRequest,
