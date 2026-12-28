@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
     cors_origins: str = "http://localhost,https://prakalp-delta.vercel.app"
+    trusted_proxy_ips: str = ""
     auto_init_db: bool | None = None
     auto_seed_demo: bool | None = None
 
@@ -89,6 +90,10 @@ class Settings(BaseSettings):
             if self.auto_seed_demo:
                 raise ValueError("AUTO_SEED_DEMO must be false outside development.")
         return self
+
+    @property
+    def trusted_proxy_hosts(self) -> set[str]:
+        return {host.strip() for host in self.trusted_proxy_ips.split(",") if host.strip()}
 
     @property
     def cors_origin_list(self) -> List[str]:

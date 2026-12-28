@@ -3,19 +3,17 @@
 from __future__ import annotations
 
 import uuid
-from collections import defaultdict, deque
-from datetime import datetime, timezone
-from threading import Lock
-from time import monotonic
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user, get_role_names, get_user_primary_group, record_audit, serialize_user
-from app.models import Department, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
+from app.models import Department, LoginRateLimit, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
 from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, SetPasswordRequest, UserPublic
 from app.security import create_access_token, hash_password, hash_setup_token, verify_password
 
@@ -24,68 +22,84 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _RATE_LIMIT_WINDOW_SECONDS = 300
 _RATE_LIMIT_MAX_ATTEMPTS = 10
 _RATE_LIMIT_LOCK_SECONDS = 300
-_login_attempts: dict[str, deque[float]] = defaultdict(deque)
-_locked_until: dict[str, float] = {}
-_rate_limit_lock = Lock()
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    """Only accept forwarded client IPs from configured trusted proxies."""
+    peer = request.client.host if request.client and request.client.host else "unknown"
+    trusted = get_settings().trusted_proxy_hosts
+    if "*" not in trusted and peer not in trusted:
+        return peer
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip
+    hops = [hop.strip() for hop in (request.headers.get("x-forwarded-for") or "").split(",") if hop.strip()]
+    for candidate in reversed(hops):
+        if candidate not in trusted:
+            return candidate
+    return hops[0] if hops else peer
 
 
 def _rate_limit_key(request: Request, email: str) -> str:
-    return f"{_client_ip(request)}:{email.lower().strip()}"
+    return f"{_client_ip(request)}:{email.lower().strip()}"[:255]
 
 
-def _enforce_login_rate_limit(key: str) -> None:
-    now = monotonic()
-    with _rate_limit_lock:
-        locked = _locked_until.get(key)
-        if locked and locked > now:
-            retry_after = max(1, int(locked - now))
+def _load_rate_limit(db: Session, key: str) -> LoginRateLimit | None:
+    return db.scalar(select(LoginRateLimit).where(LoginRateLimit.rate_key == key))
+
+
+def _enforce_login_rate_limit(db: Session, key: str) -> None:
+    now = datetime.now(timezone.utc)
+    row = _load_rate_limit(db, key)
+    if not row:
+        return
+    if row.locked_until:
+        locked = row.locked_until.replace(tzinfo=timezone.utc) if row.locked_until.tzinfo is None else row.locked_until
+        if locked > now:
+            retry_after = max(1, int((locked - now).total_seconds()))
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Too many failed login attempts. Try again in {retry_after} seconds.",
                 headers={"Retry-After": str(retry_after)},
             )
-        if locked and locked <= now:
-            _locked_until.pop(key, None)
-            _login_attempts.pop(key, None)
-
-        attempts = _login_attempts[key]
-        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
-            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many failed login attempts. Try again later.",
-                headers={"Retry-After": str(_RATE_LIMIT_LOCK_SECONDS)},
-            )
-
-
-def _record_failed_login(key: str) -> None:
-    now = monotonic()
-    with _rate_limit_lock:
-        attempts = _login_attempts[key]
-        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        attempts.append(now)
-        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
-            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
+        row.locked_until = None
+        row.attempts = []
+        db.commit()
+        return
+    cutoff = (now - timedelta(seconds=_RATE_LIMIT_WINDOW_SECONDS)).timestamp()
+    attempts = [ts for ts in (row.attempts or []) if isinstance(ts, (int, float)) and ts >= cutoff]
+    if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+        row.locked_until = now + timedelta(seconds=_RATE_LIMIT_LOCK_SECONDS)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(_RATE_LIMIT_LOCK_SECONDS)},
+        )
+    row.attempts = attempts
+    db.commit()
 
 
-def _clear_login_failures(key: str) -> None:
-    with _rate_limit_lock:
-        _login_attempts.pop(key, None)
-        _locked_until.pop(key, None)
+def _record_failed_login(db: Session, key: str) -> None:
+    now = datetime.now(timezone.utc)
+    row = _load_rate_limit(db, key)
+    if not row:
+        row = LoginRateLimit(rate_key=key, attempts=[])
+        db.add(row)
+    cutoff = (now - timedelta(seconds=_RATE_LIMIT_WINDOW_SECONDS)).timestamp()
+    attempts = [ts for ts in (row.attempts or []) if isinstance(ts, (int, float)) and ts >= cutoff]
+    attempts.append(now.timestamp())
+    row.attempts = attempts
+    if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+        row.locked_until = now + timedelta(seconds=_RATE_LIMIT_LOCK_SECONDS)
+    db.commit()
+
+
+def _clear_login_failures(db: Session, key: str) -> None:
+    row = _load_rate_limit(db, key)
+    if row:
+        db.delete(row)
+        db.commit()
 
 
 def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = False) -> None:
@@ -203,11 +217,11 @@ def request_elevated_access(payload: RequestElevatedAccountRequest, db: Session 
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
     normalized_email = payload.email.lower().strip()
     rate_key = _rate_limit_key(request, normalized_email)
-    _enforce_login_rate_limit(rate_key)
+    _enforce_login_rate_limit(db, rate_key)
 
     user = db.scalar(select(User).where(User.email == normalized_email))
     if not user or not verify_password(payload.password, user.password_hash):
-        _record_failed_login(rate_key)
+        _record_failed_login(db, rate_key)
         record_audit(db, actor_id=user.id if user else None, action="LOGIN_FAILED", target_type="user", target_id=str(user.id) if user else normalized_email, details="Invalid credentials")
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
@@ -218,7 +232,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     if user.status != UserStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Account is {user.status.value.lower()}. Contact an administrator.")
 
-    _clear_login_failures(rate_key)
+    _clear_login_failures(db, rate_key)
     role_names = get_role_names(db, user)
     if payload.require_role_choice and len(role_names) > 1 and not payload.selected_role:
         raise HTTPException(

@@ -738,3 +738,14 @@ class PasswordSetupToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginRateLimit(Base):
+    """Shared, database-backed failed-login counters across worker instances."""
+
+    __tablename__ = "login_rate_limits"
+
+    rate_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    attempts: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

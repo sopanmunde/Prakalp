@@ -174,3 +174,24 @@ def test_audit_03_deployment_config_has_no_weak_defaults() -> None:
     assert "AUTO_SEED_DEMO: \"true\"" not in compose
     assert "REPLACE_WITH_VERCEL_DOMAIN" not in wrangler
     assert "replace-with-a-32-plus-char-random-secret" not in example
+
+
+def test_audit_04_login_rate_limit_cannot_be_bypassed_by_spoofed_xff(client: TestClient, db_session) -> None:
+    """Rotating X-Forwarded-For must not reset failed-login counts for the same account."""
+    from sqlalchemy import select
+
+    from app.models import LoginRateLimit
+
+    statuses = []
+    for i in range(12):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "bruteforce.audit@prakalp.edu", "password": "WrongPassword123!"},
+            headers={"X-Forwarded-For": f"203.0.113.{i + 1}"},
+        )
+        statuses.append(res.status_code)
+    assert 429 in statuses, statuses
+
+    row = db_session.scalar(select(LoginRateLimit).where(LoginRateLimit.rate_key.like("%bruteforce.audit@prakalp.edu")))
+    assert row is not None
+    assert row.locked_until is not None
