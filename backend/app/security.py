@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import hashlib
 import os
 
 import bcrypt
@@ -26,6 +27,11 @@ def _bcrypt_rounds() -> int:
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt(rounds=_bcrypt_rounds())
     return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+
+
+def hash_setup_token(token: str) -> str:
+    """One-way digest for high-entropy one-time password setup tokens."""
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

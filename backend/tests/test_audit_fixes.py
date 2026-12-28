@@ -69,3 +69,60 @@ def test_audit_01_directory_endpoints_enforce_role_and_department_scope(client: 
     all_students = client.get("/api/v1/groups/eligible-students", headers=admin).json()
     assert any(s["email"] == "student4@prakalp.edu" for s in all_students)
     assert uuid.UUID(cse["id"]) is not None
+
+
+def test_audit_02_setup_token_is_hashed_at_rest(client: TestClient, db_session) -> None:
+    """Plaintext one-time setup token must never be stored in the database."""
+    from sqlalchemy import select
+
+    from app.models import PasswordSetupToken
+
+    admin = login_as(client, "admin@prakalp.edu")
+    users = client.get("/api/v1/admin/users?limit=50", headers=admin).json()
+    target = next(u for u in users if u["email"] == "student2@prakalp.edu")
+    resend = client.post(f"/api/v1/admin/users/{target['id']}/resend-setup-link", headers=admin)
+    assert resend.status_code == 200, resend.text
+    raw_token = resend.json().get("dev_token")
+    assert raw_token
+
+    row = db_session.scalar(
+        select(PasswordSetupToken)
+        .where(PasswordSetupToken.user_id == uuid.UUID(target["id"]))
+        .order_by(PasswordSetupToken.created_at.desc())
+    )
+    assert row is not None
+    assert row.token != raw_token
+    assert row.expires_at is not None
+
+    # The raw token still works once (hash comparison on lookup).
+    claimed = client.post(
+        "/api/v1/auth/set-password",
+        json={"email": target["email"], "token": raw_token, "new_password": "NewStrongPassword123!"},
+    )
+    assert claimed.status_code == 200, claimed.text
+
+
+def test_audit_02_email_fallback_does_not_log_body(client: TestClient, caplog, monkeypatch) -> None:
+    """Fallback email logging must not print message bodies or one-time tokens."""
+    from app.email_service import send_email_notification
+
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    secret = "ONE-TIME-SECRET-TOKEN-987654"
+    with caplog.at_level("INFO", logger="prakalp.email"):
+        sent = send_email_notification("someone@prakalp.edu", "Account setup", f"Link: {secret}")
+    assert sent is False
+    assert secret not in caplog.text
+
+
+def test_audit_02_set_password_does_not_enumerate_accounts(client: TestClient) -> None:
+    """Unknown email and invalid token must produce the same response."""
+    unknown = client.post(
+        "/api/v1/auth/set-password",
+        json={"email": "no.such.account@prakalp.edu", "token": "invalid-token", "new_password": "NewStrongPassword123!"},
+    )
+    wrong_token = client.post(
+        "/api/v1/auth/set-password",
+        json={"email": "student@prakalp.edu", "token": "invalid-token", "new_password": "NewStrongPassword123!"},
+    )
+    assert unknown.status_code == wrong_token.status_code
+    assert unknown.json() == wrong_token.json()

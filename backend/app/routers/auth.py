@@ -17,7 +17,7 @@ from app.database import get_db
 from app.deps import get_current_user, get_role_names, get_user_primary_group, record_audit, serialize_user
 from app.models import Department, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
 from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, SetPasswordRequest, UserPublic
-from app.security import create_access_token, hash_password, verify_password
+from app.security import create_access_token, hash_password, hash_setup_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -248,21 +248,22 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 def set_password_via_link(payload: SetPasswordRequest, db: Session = Depends(get_db)) -> dict:
     normalized_email = payload.email.lower().strip()
     now = datetime.now(timezone.utc)
+    token_hash = hash_setup_token(payload.token)
+    invalid_link = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User account not found.")
-
-    setup_row = db.scalar(
-        select(PasswordSetupToken)
-        .where(
-            PasswordSetupToken.user_id == user.id,
-            PasswordSetupToken.token == payload.token.strip(),
-            PasswordSetupToken.used_at.is_(None),
+    setup_row = None
+    if user:
+        setup_row = db.scalar(
+            select(PasswordSetupToken)
+            .where(
+                PasswordSetupToken.user_id == user.id,
+                PasswordSetupToken.token == token_hash,
+                PasswordSetupToken.used_at.is_(None),
+            )
+            .order_by(PasswordSetupToken.created_at.desc())
         )
-        .order_by(PasswordSetupToken.created_at.desc())
-    )
     if not setup_row:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
+        raise invalid_link
     exp = setup_row.expires_at.replace(tzinfo=timezone.utc) if setup_row.expires_at.tzinfo is None else setup_row.expires_at
     if exp < now:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")

@@ -79,7 +79,7 @@ from app.schemas import (
     UploadErrorOut,
     UserPublic,
 )
-from app.security import hash_password
+from app.security import hash_password, hash_setup_token
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -278,7 +278,7 @@ def _issue_password_setup_link(db: Session, user: User) -> tuple[str, bool]:
     db.add(
         PasswordSetupToken(
             user_id=user.id,
-            token=token,
+            token=hash_setup_token(token),
             expires_at=now + timedelta(days=2),
         )
     )
