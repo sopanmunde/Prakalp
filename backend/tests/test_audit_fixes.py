@@ -319,3 +319,12 @@ def test_audit_07_ai_action_requires_auth_and_caps_input() -> None:
     assert "auth()" in source
     assert ".max(" in source
     assert "return output!" not in source
+
+
+def test_audit_08_proxy_validates_path_segments() -> None:
+    """Proxy must reject traversal/encoded segments and assert normalized /api/v1 target."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "app" / "api" / "backend" / "[...path]" / "route.ts").read_text(encoding="utf-8")
+    assert 'segment === ".."' in source
+    assert "targetUrl.pathname" in source

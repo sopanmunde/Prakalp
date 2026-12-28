@@ -5,6 +5,14 @@ import { getFastApiUrl } from "@/lib/api-config";
 const FASTAPI_URL = getFastApiUrl();
 
 const ALLOWED_TOP_SEGMENTS = new Set(["auth", "admin", "groups", "projects", "dashboard", "workspace"]);
+const SAFE_SEGMENT = /^[A-Za-z0-9._~-]+$/;
+
+function isSafeSegment(segment: string): boolean {
+  if (!segment || segment === "." || segment === ".." || segment.includes("..") || segment.includes("%")) {
+    return false;
+  }
+  return SAFE_SEGMENT.test(segment);
+}
 
 async function proxyToFastApi(
   request: NextRequest,
@@ -16,11 +24,16 @@ async function proxyToFastApi(
   }
 
   const { path } = await context.params;
-  if (!path.length || !ALLOWED_TOP_SEGMENTS.has(path[0])) {
+  if (!path.length || !ALLOWED_TOP_SEGMENTS.has(path[0]) || !path.every(isSafeSegment)) {
     return NextResponse.json({ detail: "Unknown backend route." }, { status: 404 });
   }
 
-  const targetUrl = new URL(`${FASTAPI_URL}/api/v1/${path.join("/")}`);
+  const relativePath = `/api/v1/${path.join("/")}`;
+  const targetUrl = new URL(`${FASTAPI_URL}${relativePath}`);
+  const expectedPathname = `${new URL(FASTAPI_URL).pathname.replace(/\/+$/, "")}${relativePath}`;
+  if (targetUrl.pathname !== expectedPathname) {
+    return NextResponse.json({ detail: "Unknown backend route." }, { status: 404 });
+  }
   targetUrl.search = request.nextUrl.search;
 
   const headers = new Headers();
