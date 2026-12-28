@@ -190,9 +190,9 @@ export function PublicProjectsPanel() {
               Only students who individually consent share their selected contact fields.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="divide-y divide-border/60">
             {connectRequests.map((req) => (
-              <div key={req.id} className="rounded-lg border p-3 space-y-2">
+              <div key={req.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium">{req.project_title}</p>
@@ -214,7 +214,7 @@ export function PublicProjectsPanel() {
                 </div>
                 <p className="text-xs text-muted-foreground">{req.message}</p>
                 {req.consents.some((c) => c.consented) && (
-                  <div className="rounded-md bg-muted/40 p-2 text-xs space-y-1">
+                  <div className="space-y-1 border-l-2 border-border/80 pl-3 text-xs">
                     {req.consents
                       .filter((c) => c.consented)
                       .map((c) => (
@@ -270,7 +270,7 @@ export function PublicProjectsPanel() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2 text-sm">
-            <div className="space-y-2 rounded-md border p-3">
+            <div className="space-y-2 border-t border-border/60 pt-3">
               <p className="text-xs font-medium text-muted-foreground">Select fields to share:</p>
               <div className="flex items-center gap-2">
                 <Checkbox id="share-email" checked={shareEmail} onCheckedChange={(v) => setShareEmail(Boolean(v))} />
@@ -281,7 +281,7 @@ export function PublicProjectsPanel() {
                 <Label htmlFor="share-phone">Phone Number</Label>
               </div>
             </div>
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+            <div className="flex items-start gap-2 border-l-2 border-amber-500/60 py-1 pl-3">
               <Checkbox id="agree-share" checked={agreed} onCheckedChange={(v) => setAgreed(Boolean(v))} />
               <Label htmlFor="agree-share" className="text-xs leading-relaxed cursor-pointer">
                 मैं यह जानकारी साझा करने के लिए सहमत हूँ (I agree to share the selected contact details with {consentTarget?.requester_name}.)

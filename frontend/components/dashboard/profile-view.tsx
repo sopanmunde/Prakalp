@@ -524,21 +524,23 @@ export function AdmincnProfileView({ user }: ProfileViewProps) {
               <CardTitle className="text-base">Scoped Project Groups</CardTitle>
               <CardDescription>All groups visible to your account</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent>
               {groups.length === 0 ? (
                 <EmptyState icon={Users} title="No groups found" compact />
               ) : (
-                groups.map((g) => (
-                  <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                    <div>
-                      <p className="text-sm font-semibold">{g.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {g.registration_id ?? g.join_code} · {g.members.length} members · {g.department_name || "Dept"}
-                      </p>
+                <div className="divide-y divide-border/60">
+                  {groups.map((g) => (
+                    <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-semibold">{g.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {g.registration_id ?? g.join_code} · {g.members.length} members · {g.department_name || "Dept"}
+                        </p>
+                      </div>
+                      <StatusBadge status={g.final_decision || g.status} />
                     </div>
-                    <StatusBadge status={g.final_decision || g.status} />
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -549,21 +551,23 @@ export function AdmincnProfileView({ user }: ProfileViewProps) {
             <CardHeader>
               <CardTitle className="text-base">All Accessible Projects</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent>
               {projects.length === 0 ? (
                 <EmptyState icon={FolderKanban} title="No projects yet" compact />
               ) : (
-                projects.map((p) => (
-                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                    <div>
-                      <p className="text-sm font-medium">{p.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {p.group_name ?? "Group"} · {p.domain || "General"}
-                      </p>
+                <div className="divide-y divide-border/60">
+                  {projects.map((p) => (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{p.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {p.group_name ?? "Group"} · {p.domain || "General"}
+                        </p>
+                      </div>
+                      <StatusBadge status={p.status} />
                     </div>
-                    <StatusBadge status={p.status} />
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -575,9 +579,9 @@ export function AdmincnProfileView({ user }: ProfileViewProps) {
               <CardTitle className="text-base">Assigned Roles &amp; Workspaces</CardTitle>
               <CardDescription>Switch between any role assigned to your account</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {user.roles.map((r) => (
-                <div key={r} className="flex items-center justify-between rounded-lg border p-3">
+                <div key={r} className="flex items-center justify-between gap-3 py-1">
                   <div className="flex items-center gap-2.5">
                     <SquircleIcon icon={ShieldCheck} tone="blue" size="sm" />
                     <div>

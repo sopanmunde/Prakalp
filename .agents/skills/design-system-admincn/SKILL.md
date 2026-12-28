@@ -12,17 +12,17 @@ Deliver implementation-ready design-system guidance for AdminCN that can be appl
 
 ## Brand
 - Product/brand: AdminCN
-- URL: https://shadcn-nextjs-admincn-admin-template.vercel.app/dashboard/sales
-- Audience: buyers, teams, and decision-makers
+- URL: https://shadcn-nextjs-admincn-admin-template.vercel.app/dashboard/finance
+- Audience: authenticated users and operators
 - Product surface: marketing site
 
 ## Style Foundations
 - Visual style: structured, accessible, implementation-first
 - Main font style: `font.family.primary=Geist`, `font.family.stack=Geist, Geist Fallback`, `font.size.base=14px`, `font.weight.base=400`, `font.lineHeight.base=20px`
 - Typography scale: `font.size.xs=12px`, `font.size.sm=14px`, `font.size.md=16px`, `font.size.lg=18px`
-- Color palette: `color.text.primary=lab(98.26 0 0)`, `color.text.secondary=lab(66.128 -0.0000298023 0.0000119209)`, `color.surface.muted=lab(7.78201 -0.0000149012 0)`, `color.surface.raised=lab(90.952 0 -0.0000119209)`, `color.surface.base=#000000`, `color.surface.strong=oklab(0.999998 -0.00000980496 0.0000234246 / 0.045)`, `color.border.default=lab(100 0 0 / 0.1)`, `color.border.strong=lab(100 0 0 / 0.15)`, `color.focus.ring=oklab(0.555999 -0.00000530481 0.000012964 / 0.5)`
-- Spacing scale: `space.1=4px`, `space.2=6px`, `space.3=8px`, `space.4=10px`, `space.5=12px`, `space.6=16px`, `space.7=24px`
-- Radius/shadow/motion tokens: `radius.xs=8px`, `radius.sm=14px`, `radius.md=26843500px` | `shadow.1=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.984998 -0.00000956654 0.0000230074 / 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, `shadow.2=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, `shadow.3=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, lab(98.26 0 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px`, `shadow.4=rgba(0, 0, 0, 0) 0px 0px 0px 0.217559px` | `motion.duration.instant=150ms`, `motion.duration.fast=300ms`
+- Color palette: `color.text.primary=lab(98.26 0 0)`, `color.text.secondary=lab(66.128 -0.0000298023 0.0000119209)`, `color.surface.raised=lab(7.78201 -0.0000149012 0)`, `color.surface.strong=lab(90.952 0 -0.0000119209)`, `color.surface.base=#000000`, `color.surface.muted=oklab(0.999998 -0.00000980496 0.0000234246 / 0.045)`, `color.border.default=lab(100 0 0 / 0.1)`, `color.border.strong=lab(100 0 0 / 0.15)`, `color.focus.ring=oklab(0.555999 -0.00000530481 0.000012964 / 0.5)`
+- Spacing scale: `space.1=8px`, `space.2=10px`, `space.3=12px`, `space.4=16px`, `space.5=24px`
+- Radius/shadow/motion tokens: `radius.xs=4px`, `radius.sm=8px`, `radius.md=14px`, `radius.lg=29826200px` | `shadow.1=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, `shadow.2=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.984998 -0.00000956654 0.0000230074 / 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, `shadow.3=oklab(0.921998 -0.00000908971 0.0000215769 / 0.644095) 0px 0px 0px 2.13543px`, `shadow.4=rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, lab(7.78201 -0.0000149012 0) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px` | `motion.duration.instant=150ms`, `motion.duration.fast=300ms`, `motion.duration.normal=400ms`
 
 ## Accessibility
 - Target: WCAG 2.2 AA
@@ -47,7 +47,7 @@ concise, confident, implementation-focused
 ## Guideline Authoring Workflow
 1. Restate design intent in one sentence.
 2. Define foundations and tokens.
-3. Define component anatomy, variants, and interactions.
+3. Define component anatomy, variants, interactions, and state behavior.
 4. Add accessibility acceptance criteria.
 5. Add anti-patterns and migration notes.
 6. End with QA checklist.

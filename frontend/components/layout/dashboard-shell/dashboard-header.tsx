@@ -15,7 +15,6 @@ import {
   LogOut,
   Search,
   Settings,
-  ShieldCheck,
   SunMoon,
   User,
 } from "lucide-react";
@@ -81,6 +80,7 @@ export function DashboardHeader() {
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadHeaderData = useCallback(async () => {
     if (!session?.user) return;
@@ -150,35 +150,51 @@ export function DashboardHeader() {
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("") || "U";
 
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    try {
+      await loadHeaderData();
+      router.refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
   return (
     <>
-      <header className="sticky top-3 z-20 mx-4 mt-3 flex h-13 shrink-0 items-center rounded-xl border bg-card/95 shadow-xs backdrop-blur-md md:mx-6">
-        <div className="flex w-full items-center gap-2 px-3 sm:px-4">
-          <SidebarTrigger className="-ml-0.5" />
+      <header
+        data-slot="dashboard-header"
+        className="sticky top-3 z-20 mx-4 mt-3 flex h-14 shrink-0 items-center rounded-xl border border-border bg-card/95 shadow-xs backdrop-blur-md transition-[border-color,box-shadow] duration-150 md:mx-6"
+      >
+        <div className="flex w-full min-w-0 items-center gap-2 px-3 sm:px-4">
+          <SidebarTrigger className="-ml-0.5 transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98]" />
           <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
 
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
-            className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            aria-label="Search workspace (Command K)"
+            className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-transparent px-2 text-sm text-muted-foreground transition-[background-color,border-color,color,box-shadow] duration-150 outline-none hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98] sm:border-border sm:bg-muted/60 sm:px-2.5"
           >
-            <Search className="size-3.5" />
-            <span className="hidden sm:inline text-xs">Type to search...</span>
+            <Search className="size-3.5 shrink-0" />
+            <span className="hidden truncate text-xs sm:inline">Search workspace...</span>
             <KbdGroup className="hidden sm:inline-flex">
               <Kbd>⌘K</Kbd>
             </KbdGroup>
           </button>
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 text-muted-foreground hover:text-foreground"
-              onClick={() => router.refresh()}
+              disabled={isRefreshing}
+              aria-busy={isRefreshing}
+              className="size-8 text-muted-foreground transition-colors duration-150 hover:text-foreground active:scale-[0.98]"
+              onClick={() => void handleRefresh()}
               aria-label="Refresh workspace"
             >
-              <Activity className="size-4" />
+              <Activity className={cn("size-4", isRefreshing && "motion-safe:animate-spin")} />
             </Button>
 
             <Popover open={notifOpen} onOpenChange={setNotifOpen}>
@@ -191,11 +207,14 @@ export function DashboardHeader() {
                 >
                   <Bell className="size-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-destructive" />
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-1.5 top-1.5 size-2 rounded-full bg-destructive"
+                    />
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 p-0">
+              <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] rounded-xl p-0 shadow-sm">
                 <div className="flex items-center justify-between border-b px-3 py-2.5">
                   <span className="text-xs font-semibold">Notifications</span>
                   {unreadCount > 0 && (
@@ -222,8 +241,8 @@ export function DashboardHeader() {
                           <Item
                             size="sm"
                             className={cn(
-                              "cursor-pointer rounded-none transition-colors hover:bg-muted/50",
-                              n.status === "UNREAD" && "bg-primary/[0.06]"
+                              "cursor-pointer rounded-none transition-colors duration-150 hover:bg-muted",
+                              n.status === "UNREAD" && "bg-muted/80"
                             )}
                             onClick={() => handleMarkRead(n.id)}
                           >
@@ -261,13 +280,16 @@ export function DashboardHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="relative ml-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="relative ml-1 rounded-full outline-none transition-transform duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98]"
                   aria-label="User menu"
                 >
-                  <Avatar className="size-8 border">
+                  <Avatar className="size-8 border border-border">
                     <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
                   </Avatar>
-                  <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background bg-emerald-500" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 shadow-[var(--shadow-4)]"
+                  />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

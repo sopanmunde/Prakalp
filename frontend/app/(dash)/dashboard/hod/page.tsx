@@ -321,7 +321,7 @@ function HodDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {queueItems.map((item, idx) => (
                     <React.Fragment key={`${item.kind}-${item.id}`}>
                       <Item size="sm">
@@ -367,7 +367,7 @@ function HodDashboardInner() {
               {coordinators.length === 0 ? (
                 <EmptyState title="No batch coordinators" compact />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {coordinators.map((c, idx) => (
                     <React.Fragment key={c.batch_id}>
                       <Item size="sm">
@@ -413,7 +413,7 @@ function HodDashboardInner() {
               {reviews.length === 0 ? (
                 <EmptyState title="No reviews scheduled yet" compact />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {reviews.slice(0, 3).map((rv, idx) => (
                     <React.Fragment key={rv.id}>
                       <Item size="sm">
@@ -475,7 +475,7 @@ function HodDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {marksToLock.map((m, idx) => (
                     <React.Fragment key={m.project_id}>
                       <Item size="sm">
@@ -522,7 +522,7 @@ function HodDashboardInner() {
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {queueItems.map((item, idx) => (
                 <React.Fragment key={`${item.kind}-${item.id}`}>
                   <Item size="sm">
@@ -643,11 +643,11 @@ function HodDashboardInner() {
             <DialogDescription>{activeItem?.subtitle}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <div className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">
+            <div className="whitespace-pre-wrap border-t border-border/60 pt-3">
               {activeItem?.detail}
             </div>
             {activeItem?.kind === "TOPIC" && (
-              <div className="flex items-center justify-between rounded-lg border p-2.5">
+              <div className="flex items-center justify-between border-t border-border/60 pt-3">
                 <span className="font-medium">Proposal PDF</span>
                 <PdfPreviewDialog
                   projectId={activeItem.project.id}

@@ -72,6 +72,31 @@ if (-not $pgReady) {
 }
 Write-Host "    PostgreSQL 19 is healthy on port $PgPort." -ForegroundColor Green
 
+# 2b. Force safe local-dev runtime settings for this launcher.
+# This avoids using a remote/hosted DATABASE_URL from .env in development mode.
+$env:APP_ENV = "development"
+if (-not $env:DATABASE_URL -or $env:DATABASE_URL -notmatch "localhost|127\.0\.0\.1|::1") {
+  $env:DATABASE_URL = "postgresql+psycopg://prakalp:prakalp_dev@localhost:$PgPort/prakalp"
+}
+if (-not $env:JWT_SECRET -or $env:JWT_SECRET.Length -lt 32) {
+  $bytes = New-Object byte[] 32
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $env:JWT_SECRET = [System.Convert]::ToBase64String($bytes)
+}
+if (-not $env:CORS_ORIGINS) { $env:CORS_ORIGINS = "http://localhost:3000" }
+if (-not $env:AUTO_INIT_DB) { $env:AUTO_INIT_DB = "false" }
+if (-not $env:AUTO_SEED_DEMO) { $env:AUTO_SEED_DEMO = "true" }
+if (-not $env:AUTH_URL) { $env:AUTH_URL = "http://localhost:3000" }
+if (-not $env:AUTH_TRUST_HOST) { $env:AUTH_TRUST_HOST = "true" }
+if (-not $env:FASTAPI_URL) { $env:FASTAPI_URL = "http://localhost:8000" }
+if (-not $env:NEXT_PUBLIC_API_URL) { $env:NEXT_PUBLIC_API_URL = "http://localhost:8000" }
+if (-not $env:AUTH_SECRET -or $env:AUTH_SECRET.Length -lt 32) {
+  $bytes2 = New-Object byte[] 32
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes2)
+  $env:AUTH_SECRET = [System.Convert]::ToBase64String($bytes2)
+}
+Write-Host "    Using local development DB on localhost:$PgPort (remote DB from .env is ignored by this launcher)." -ForegroundColor DarkGray
+
 # 3. Run migrations and start FastAPI locally
 Write-Host "==> Running Alembic migrations and starting FastAPI (port 8000)..." -ForegroundColor Cyan
 uv run --directory backend python -m alembic upgrade head

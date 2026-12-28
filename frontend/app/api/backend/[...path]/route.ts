@@ -65,11 +65,12 @@ async function proxyToFastApi(
       return new NextResponse(buf, { status: upstream.status, headers: outHeaders });
     }
     const text = await upstream.text();
+    const outHeaders = new Headers({ "Content-Type": upstreamType });
+    const disp = upstream.headers.get("content-disposition");
+    if (disp) outHeaders.set("Content-Disposition", disp);
     return new NextResponse(text, {
       status: upstream.status,
-      headers: {
-        "Content-Type": upstreamType,
-      },
+      headers: outHeaders,
     });
   } catch {
     return NextResponse.json(

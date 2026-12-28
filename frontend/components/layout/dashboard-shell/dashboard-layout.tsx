@@ -36,12 +36,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       }
     >
       <DashboardSidebar />
-      <SidebarInset className="bg-transparent">
+      <SidebarInset data-slot="dashboard-shell" className="min-w-0 bg-background">
         <DashboardHeader />
         <div className="flex flex-1 flex-col">
           <div
             className={cn(
-              "@container/main flex flex-1 flex-col gap-6 p-4 md:p-6",
+              "@container/main flex flex-1 flex-col gap-6 p-4 transition-[max-width] duration-300 md:p-6",
               settings.contentLayout === "compact" ? "mx-auto w-full max-w-7xl" : "w-full"
             )}
           >

@@ -124,7 +124,7 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={props.card1Data} barSize={8}>
                   <Tooltip
-                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                    cursor={{ fill: "var(--surface-muted)" }}
                     contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 11 }}
                   />
                   <Bar dataKey="bottom" stackId="a" fill={VIOLET} radius={[0, 0, 4, 4]} />
@@ -281,7 +281,7 @@ export function AdmincnOverviewGrid(props: AdmincnOverviewProps) {
                   <BarChart data={props.mainChartData} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
                     <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                      cursor={{ fill: "var(--surface-muted)" }}
                       contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }}
                     />
                     <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={32}>

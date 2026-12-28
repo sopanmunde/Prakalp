@@ -538,7 +538,7 @@ function AdminDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-xl border divide-y">
+                <ItemGroup className="divide-y">
                   {auditLogs.slice(0, 6).map((log) => {
                     const up = log.action.toUpperCase();
                     const pillClass =
@@ -753,6 +753,8 @@ function AdminDashboardInner() {
         <div className="space-y-6">
           <ErpImportWorkflowPanel
             academicYears={years}
+            departments={departments}
+            batches={batches}
             onImported={() => loadData(true)}
           />
           <WireframeCard
@@ -801,7 +803,7 @@ function AdminDashboardInner() {
             subtitle="System configuration (admin)"
             highlighted
           >
-          <ItemGroup className="rounded-lg border">
+          <ItemGroup>
             <Item>
               <ItemMedia variant="icon">
                 <CheckCircle2 className="text-emerald-500" />

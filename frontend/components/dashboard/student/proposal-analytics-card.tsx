@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { TrendingUp } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -24,12 +23,8 @@ interface ProposalAnalyticsCardProps {
 
 const chartConfig = {
   readiness: {
-    label: "Readiness %",
+    label: "Completion",
     color: "var(--chart-1)",
-  },
-  target: {
-    label: "Target %",
-    color: "var(--chart-2)",
   },
 } satisfies ChartConfig;
 
@@ -40,26 +35,26 @@ function MiniRing({
   percent: number;
   color: string;
 }) {
-  const r = 16;
+  const r = 15;
   const c = 2 * Math.PI * r;
   const offset = c - (c * Math.max(0, Math.min(100, percent))) / 100;
 
   return (
     <div className="relative flex size-10 shrink-0 items-center justify-center">
-      <svg className="size-10 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
+      <svg className="size-10 -rotate-90" viewBox="0 0 38 38" aria-hidden="true">
         <circle
-          cx="20"
-          cy="20"
+          cx="19"
+          cy="19"
           r={r}
-          strokeWidth="3.5"
+          strokeWidth="3.2"
           fill="none"
           className="stroke-muted"
         />
         <circle
-          cx="20"
-          cy="20"
+          cx="19"
+          cy="19"
           r={r}
-          strokeWidth="3.5"
+          strokeWidth="3.2"
           fill="none"
           strokeLinecap="round"
           strokeDasharray={c}
@@ -68,7 +63,7 @@ function MiniRing({
           className="transition-all duration-500"
         />
       </svg>
-      <span className="absolute text-[10px] font-semibold tabular-nums text-foreground">
+      <span className="absolute font-mono text-[10px] font-semibold tabular-nums text-foreground">
         {percent}%
       </span>
     </div>
@@ -97,23 +92,22 @@ export function ProposalAnalyticsCard({
     workflowPct * 0.45 + proposalPct * 0.25 + pdfPct * 0.15 + taskProgress * 0.15
   );
 
-  const hasSelected = selectedCount > 0;
   const guideAssigned = Boolean(group.guide_allocations && group.guide_allocations.length > 0);
   const hodApproved = group.final_decision === "Approved";
 
-  const trendData = [
-    { stage: "Team", readiness: memberPct, target: memberPct > 0 ? 100 : 0 },
-    { stage: "Draft", readiness: proposalPct, target: totalProposals > 0 ? 100 : 0 },
-    { stage: "PDF", readiness: pdfPct, target: totalProposals > 0 ? 100 : 0 },
-    { stage: "Guide", readiness: guideAssigned ? 100 : workflowPct, target: hasSelected ? 100 : 0 },
-    { stage: "Tasks", readiness: taskProgress, target: totalTasks > 0 ? 100 : 0 },
-    { stage: "HOD", readiness: hodApproved ? 100 : readinessScore, target: guideAssigned ? 100 : 0 },
+  const barData = [
+    { stage: "Team", readiness: memberPct, fill: "var(--chart-1)" },
+    { stage: "Draft", readiness: proposalPct, fill: "var(--chart-2)" },
+    { stage: "PDF", readiness: pdfPct, fill: "var(--chart-3)" },
+    { stage: "Guide", readiness: guideAssigned ? 100 : workflowPct, fill: "var(--chart-1)" },
+    { stage: "Tasks", readiness: taskProgress, fill: "var(--chart-4)" },
+    { stage: "HOD", readiness: hodApproved ? 100 : readinessScore, fill: "var(--chart-2)" },
   ];
 
   const metrics = [
     {
       label: "Approval Workflow",
-      sub: group.workflow_stage ?? "In Review",
+      sub: group.workflow_stage ?? "Draft",
       pct: workflowPct,
       pill: `${workflowPct}%`,
       color: "var(--chart-1)",
@@ -152,71 +146,80 @@ export function ProposalAnalyticsCard({
       <CardContent
         className={
           borderless
-            ? "flex h-full flex-col justify-between gap-4 p-0"
-            : "flex h-full flex-col justify-between gap-4 p-5"
+            ? "flex h-full flex-col justify-between gap-5 p-0"
+            : "flex h-full flex-col justify-between gap-5 p-5"
         }
       >
-        {/* Top shadcn/ui AreaChart */}
+        {/* Top Hero Score + Bar Comparison Chart */}
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Proposal Readiness Analytics
               </p>
-              <p className="text-xs text-muted-foreground">
-                Stage-by-stage completion vs target
-              </p>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {readinessScore}%
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  vs 100% target
+                </span>
+              </div>
             </div>
-            <Badge variant="secondary" className="gap-1 text-[11px] font-medium">
-              <TrendingUp className="size-3 text-primary" />
-              {readinessScore}%
+            <Badge
+              variant="secondary"
+              className="rounded-full font-mono text-[11px] font-medium tabular-nums"
+            >
+              {pdfCount > 0 ? "PDF Ready" : "Needs PDF"}
             </Badge>
           </div>
 
-          <ChartContainer config={chartConfig} className="h-[150px] w-full">
-            <AreaChart data={trendData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-              <defs>
-                <linearGradient id="proposalReadinessFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.18} />
+          <ChartContainer config={chartConfig} className="h-[164px] w-full">
+            <BarChart
+              data={barData}
+              margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
+              barCategoryGap="24%"
+            >
+              <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.16} />
               <XAxis
                 dataKey="stage"
                 tickLine={false}
                 axisLine={false}
-                tickMargin={6}
-                tick={{ fontSize: 10 }}
+                tickMargin={8}
+                tick={{ fontSize: 11 }}
               />
-              <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
-              <Area
-                type="monotone"
-                dataKey="target"
-                stroke="var(--chart-2)"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
-                fill="none"
-                opacity={0.45}
+              <YAxis hide domain={[0, 100]} />
+              <ChartTooltip
+                cursor={{ fill: "var(--surface-muted)", radius: 6 }}
+                content={
+                  <ChartTooltipContent
+                    formatter={(value) => [`${value}%`, "Readiness"]}
+                  />
+                }
               />
-              <Area
-                type="monotone"
+              <Bar
                 dataKey="readiness"
-                stroke="var(--chart-1)"
-                strokeWidth={2.25}
-                fill="url(#proposalReadinessFill)"
-                activeDot={{ r: 4 }}
-              />
-            </AreaChart>
+                radius={[4, 4, 0, 0]}
+                background={{ fill: "var(--surface-muted)", radius: 4 }}
+              >
+                {barData.map((entry) => (
+                  <Cell
+                    key={entry.stage}
+                    fill={entry.fill}
+                    fillOpacity={entry.readiness === 0 ? 0.3 : 0.92}
+                  />
+                ))}
+              </Bar>
+            </BarChart>
           </ChartContainer>
         </div>
 
-        {/* Bottom Circular Progress Rings */}
-        <div className="grid grid-cols-1 gap-2.5 border-t border-border/80 pt-3.5 sm:grid-cols-2 lg:grid-cols-1">
+        {/* Bottom Circular Progress Rings separated by hairlines */}
+        <div className="divide-y divide-border/60 border-t border-border/60 pt-1">
           {metrics.map((m) => (
             <div
               key={m.label}
-              className="flex items-center justify-between gap-3"
+              className="flex items-center justify-between gap-3 py-2.5 first:pt-2.5 last:pb-0"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <MiniRing percent={m.pct} color={m.color} />
@@ -231,7 +234,7 @@ export function ProposalAnalyticsCard({
               </div>
               <Badge
                 variant="secondary"
-                className="shrink-0 font-mono text-[10px] tabular-nums"
+                className="shrink-0 rounded-full font-mono text-[11px] tabular-nums"
               >
                 {m.pill}
               </Badge>

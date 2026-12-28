@@ -167,7 +167,7 @@ export function RetentionDivisionsPanel({ batches = [] }: { batches?: BatchDto[]
             </div>
           </form>
           {previewed && (
-            <div className="rounded-md border p-3">
+            <div className="overflow-x-auto border-t border-border/60 pt-3">
               {candidates.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No records exceed the configured retention thresholds.</p>
               ) : (

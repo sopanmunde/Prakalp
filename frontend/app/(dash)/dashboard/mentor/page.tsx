@@ -321,7 +321,7 @@ function FacultyDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {reviewQueue.map((item, idx) => (
                     <React.Fragment key={`${item.kind}-${item.id}`}>
                       <Item size="sm">
@@ -507,7 +507,7 @@ function FacultyDashboardInner() {
               {marks.length === 0 ? (
                 <EmptyState title="No scoring entries yet" compact />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {marks.slice(0, 3).map((m, idx) => (
                     <React.Fragment key={m.project_id}>
                       <Item size="sm">
@@ -618,11 +618,11 @@ function FacultyDashboardInner() {
             <DialogDescription>{activeQueueItem?.subtitle}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <div className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-3">
+            <div className="whitespace-pre-wrap border-t border-border/60 pt-3">
               {activeQueueItem?.detail}
             </div>
             {activeQueueItem?.kind === "PROPOSAL" && (
-              <div className="flex items-center justify-between rounded-lg border p-2.5">
+              <div className="flex items-center justify-between border-t border-border/60 pt-3">
                 <span className="font-medium">Proposal Attachment</span>
                 <PdfPreviewDialog
                   projectId={activeQueueItem.project.id}

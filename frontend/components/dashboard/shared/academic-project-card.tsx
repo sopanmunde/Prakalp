@@ -3,10 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  CalendarClock,
   CheckCircle2,
-  Clock3,
-  FileText,
+  Circle,
   FolderKanban,
   Globe,
   Lock,
@@ -33,7 +31,7 @@ import { cn } from "@/lib/utils";
 export interface AcademicProjectCardProps {
   id: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   abstract: string;
   domain?: string | null;
   status: string;
@@ -57,7 +55,7 @@ export interface AcademicProjectCardProps {
 }
 
 function formatBytesShort(bytes?: number | null): string {
-  if (!bytes) return "No PDF";
+  if (!bytes) return "Pending";
   if (bytes < 1024) return `${bytes} B`;
   return `${Math.round(bytes / 1024)} KB`;
 }
@@ -74,14 +72,20 @@ function getStageProgress(status: string, isSelected?: boolean): number {
 }
 
 function getAccentStrip(status: string, isSelected?: boolean): string {
-  if (isSelected) return "bg-emerald-500";
+  if (isSelected) return "bg-[var(--chart-1)]";
   const normalized = status.toUpperCase();
-  if (normalized === "APPROVED") return "bg-emerald-500";
-  if (normalized === "UNDER_REVIEW" || normalized === "RECOMMENDED") return "bg-sky-500";
+  if (normalized === "APPROVED") return "bg-[var(--chart-1)]";
+  if (
+    normalized === "UNDER_REVIEW" ||
+    normalized === "RECOMMENDED" ||
+    normalized === "EVALUATED"
+  ) {
+    return "bg-[var(--chart-2)]";
+  }
   if (normalized === "SUBMITTED") return "bg-primary";
-  if (normalized === "CHANGES_REQUESTED") return "bg-amber-500";
-  if (normalized === "REJECTED") return "bg-rose-500";
-  return "bg-muted-foreground/30";
+  if (normalized === "CHANGES_REQUESTED") return "bg-[var(--chart-4)]";
+  if (normalized === "REJECTED") return "bg-destructive";
+  return "bg-muted-foreground/40";
 }
 
 export function AcademicProjectCard({
@@ -125,23 +129,31 @@ export function AcademicProjectCard({
     badgeText ??
     (isSelected ? "Selected" : `Pref #${preferenceOrder ?? 1}`);
 
+  const checklistItems = [
+    { label: "Abstract & Domain", done: Boolean(abstract && domain) },
+    { label: "Proposal PDF", done: Boolean(pdfFileName) },
+    { label: "Guide Assigned", done: subtitle != null ? (!subtitle.includes("Unassigned") && !subtitle.includes("Not assigned")) : false },
+    { label: "HOD Approved", done: status.toUpperCase() === "APPROVED" },
+  ];
+  const checklistDoneCount = checklistItems.filter((item) => item.done).length;
+
   return (
     <Card
       className={cn(
         "group relative flex h-full flex-col justify-between py-0",
         borderless
           ? "rounded-none border-0 bg-transparent shadow-none"
-          : "overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+          : "overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors duration-200 hover:border-foreground/25"
       )}
     >
       <CardContent
         className={cn(
-          "flex h-full flex-col justify-between gap-4",
+          "flex h-full flex-col justify-between gap-5",
           borderless ? "p-0" : "p-5"
         )}
       >
         {/* Top Section */}
-        <div className="space-y-4">
+        <div className="space-y-5">
           {/* Header Row */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -150,74 +162,97 @@ export function AcademicProjectCard({
                 tone={isSelected ? "emerald" : "blue"}
                 size="md"
               />
-              <div className="min-w-0">
+              <div className="min-w-0 space-y-0.5">
                 <p className="truncate text-sm font-semibold leading-snug text-foreground">
                   {title}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {subtitle}
-                </p>
+                {subtitle ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {subtitle}
+                  </p>
+                ) : null}
               </div>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-                  aria-label="Project options"
-                >
-                  <MoreVertical className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link href={manageHref}>Open in Wizard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/dashboard/student?view=public-projects">
-                    Browse Public Projects
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {/* Highlight Metrics Sub-Cards */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                {isPublic ? (
-                  <Globe className="size-3 text-sky-500" />
-                ) : (
-                  <Lock className="size-3 text-amber-500" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className={cn(
+                  "hidden gap-1 rounded-full text-[11px] sm:inline-flex",
+                  isPublic
+                    ? "border-[var(--chart-2)]/30 bg-[var(--chart-2)]/10 text-[var(--chart-2)]"
+                    : "border-[var(--chart-4)]/30 bg-[var(--chart-4)]/10 text-[var(--chart-4)]"
                 )}
-                <span>{visibility}</span>
-              </div>
-              <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                {domain || (preferenceOrder ? `Preference #${preferenceOrder}` : "Capstone")}
-              </p>
-            </div>
+              >
+                {isPublic ? <Globe className="size-3" /> : <Lock className="size-3" />}
+                {visibility}
+              </Badge>
 
-            <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                {deadlineLabel || startDateLabel ? (
-                  <CalendarClock className="size-3 text-primary" />
-                ) : (
-                  <FileText className="size-3 text-primary" />
-                )}
-                <span>
-                  {deadlineLabel ? "Edit Window" : startDateLabel ? "Submitted" : "Proposal PDF"}
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                {deadlineLabel ?? startDateLabel ?? formatBytesShort(pdfFileSize)}
-              </p>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                    aria-label="Project options"
+                  >
+                    <MoreVertical className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link href={manageHref}>Open in Wizard</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard/student?view=public-projects">
+                      Browse Public Projects
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
-          {/* Abstract (shown on standalone cards, omitted on borderless dashboard view) */}
+          {/* Single Clean Key-Facts Row (Zero duplicate labels) */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/60 pt-4 text-xs sm:grid-cols-4">
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Preference</p>
+              <p className="mt-0.5 font-semibold text-foreground tabular-nums">
+                #{preferenceOrder ?? 1}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Domain</p>
+              <p className="mt-0.5 truncate font-semibold text-foreground">
+                {domain || "General"}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Selection</p>
+              <p className="mt-0.5 truncate font-semibold text-foreground">
+                {isSelected ? "Primary Pick" : "Candidate"}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">
+                {deadlineLabel ? "Edit Window" : startDateLabel ? "Submitted" : "PDF Status"}
+              </p>
+              <p
+                className={cn(
+                  "mt-0.5 truncate font-semibold",
+                  !deadlineLabel && !startDateLabel && !pdfFileName
+                    ? "text-[var(--chart-4)]"
+                    : "text-foreground"
+                )}
+              >
+                {deadlineLabel ??
+                  startDateLabel ??
+                  (pdfFileName ? formatBytesShort(pdfFileSize) : "Pending PDF")}
+              </p>
+            </div>
+          </div>
+
+          {/* Abstract (standalone cards only) */}
           {!borderless && (
             <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {abstract}
@@ -226,55 +261,30 @@ export function AcademicProjectCard({
 
           {borderless && (
             <>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-[11px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Preference Rank</span>
-                  <span className="font-semibold text-foreground">
-                    #{preferenceOrder ?? 1}
+              {/* Proposal Verification Checklist directly on card surface */}
+              <div className="space-y-2.5 border-t border-border/60 pt-4">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold uppercase tracking-wider text-muted-foreground">
+                    Proposal Checklist
+                  </span>
+                  <span className="font-mono font-medium text-foreground tabular-nums">
+                    {checklistDoneCount} / {checklistItems.length} Complete
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">PDF Status</span>
-                  <span className="font-semibold text-foreground">
-                    {pdfFileName ? "Verified PDF" : "Pending PDF"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Domain Track</span>
-                  <span className="truncate font-semibold text-foreground">
-                    {domain || "General"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Selection</span>
-                  <span className="font-semibold text-foreground">
-                    {isSelected ? "Primary Pick" : "Candidate"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Proposal Verification Checklist */}
-              <div className="space-y-2 border-t border-border/60 pt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Proposal Checklist
-                </p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {[
-                    { label: "Abstract & Domain", done: Boolean(abstract && domain) },
-                    { label: "Proposal PDF", done: Boolean(pdfFileName) },
-                    { label: "Guide Assigned", done: !subtitle.includes("Unassigned") },
-                    { label: "HOD Approved", done: status.toUpperCase() === "APPROVED" },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex items-center gap-2 rounded-md border border-border/60 bg-muted/25 px-2.5 py-1.5"
-                    >
+                <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+                  {checklistItems.map((item) => (
+                    <div key={item.label} className="flex items-center gap-2 py-0.5">
                       {item.done ? (
-                        <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                        <CheckCircle2 className="size-4 shrink-0 text-[var(--chart-1)]" />
                       ) : (
-                        <Clock3 className="size-3.5 shrink-0 text-muted-foreground" />
+                        <Circle className="size-4 shrink-0 text-muted-foreground/60" />
                       )}
-                      <span className="truncate text-[11px] font-medium text-foreground">
+                      <span
+                        className={cn(
+                          "truncate text-xs font-medium",
+                          item.done ? "text-foreground" : "text-muted-foreground"
+                        )}
+                      >
                         {item.label}
                       </span>
                     </div>
@@ -282,24 +292,24 @@ export function AcademicProjectCard({
                 </div>
               </div>
 
-              {/* Quick Actions */}
+              {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Button size="sm" variant="outline" className="h-7 gap-1.5 text-[11px]" asChild>
+                <Button size="sm" className="h-8 gap-1.5 text-xs" asChild>
                   <Link href={manageHref}>
-                    <Pencil className="size-3" />
+                    <Pencil className="size-3.5" />
                     Edit in Wizard
                   </Link>
                 </Button>
-                <Button size="sm" variant="outline" className="h-7 gap-1.5 text-[11px]" asChild>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" asChild>
                   <Link href="/dashboard/student?view=group">
-                    <Users className="size-3" />
+                    <Users className="size-3.5" />
                     Team Details
                   </Link>
                 </Button>
-                <Button size="sm" variant="outline" className="h-7 gap-1.5 text-[11px]" asChild>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" asChild>
                   <Link href="/dashboard/student?view=feedback">
-                    <MessageCircle className="size-3" />
-                    Feedback
+                    <MessageCircle className="size-3.5" />
+                    Feedback ({commentsTotal})
                   </Link>
                 </Button>
               </div>
@@ -307,15 +317,15 @@ export function AcademicProjectCard({
           )}
 
           {(guideComment || hodComment) && (
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 border-t border-border/60 pt-3">
               {guideComment && (
-                <p className="line-clamp-1 rounded-r-md border-l-2 border-primary/50 bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                <p className="line-clamp-1 border-l-2 border-[var(--chart-2)]/60 py-0.5 pl-2.5 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">Guide:</span>{" "}
                   {guideComment}
                 </p>
               )}
               {hodComment && (
-                <p className="line-clamp-1 rounded-r-md border-l-2 border-emerald-500/50 bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                <p className="line-clamp-1 border-l-2 border-[var(--chart-1)]/60 py-0.5 pl-2.5 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">HOD:</span>{" "}
                   {hodComment}
                 </p>
@@ -325,9 +335,9 @@ export function AcademicProjectCard({
         </div>
 
         {/* Bottom Progress & Footer Section */}
-        <div className="space-y-3 border-t border-border/80 pt-3.5">
+        <div className="space-y-3 border-t border-border/60 pt-4">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <span className="inline-flex items-center gap-2 font-medium text-foreground">
               <span
                 className={cn(
                   "size-2 rounded-full",
@@ -339,8 +349,8 @@ export function AcademicProjectCard({
             <Badge
               variant={isSelected ? "default" : "secondary"}
               className={cn(
-                "gap-1 text-[11px]",
-                isSelected && "bg-emerald-600 text-white hover:bg-emerald-600"
+                "gap-1 rounded-full text-[11px]",
+                isSelected && "bg-[var(--chart-1)] text-primary-foreground hover:bg-[var(--chart-1)]"
               )}
             >
               {isSelected && <Sparkles className="size-3" />}
@@ -349,11 +359,11 @@ export function AcademicProjectCard({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="tabular-nums">
                 Workflow: {stepsDone}/{stepsTotal}
               </span>
-              <span className="font-mono font-medium text-foreground">
+              <span className="font-mono font-semibold text-foreground tabular-nums">
                 {pct}% Completed
               </span>
             </div>
@@ -361,12 +371,12 @@ export function AcademicProjectCard({
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center gap-2">
-              <div className="flex -space-x-1.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex -space-x-2">
                 {memberInitials.slice(0, 3).map((initials, idx) => (
                   <span
                     key={`${initials}-${idx}`}
-                    className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold text-foreground ring-1 ring-border/50"
+                    className="inline-flex size-7 items-center justify-center rounded-full border-2 border-card bg-surface-muted text-[11px] font-semibold text-foreground"
                   >
                     {initials}
                   </span>
@@ -378,7 +388,7 @@ export function AcademicProjectCard({
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                 <MessageCircle className="size-3.5" />
                 {commentsTotal}
               </span>

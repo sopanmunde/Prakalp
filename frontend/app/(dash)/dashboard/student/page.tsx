@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,11 +45,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { StudentProposalForm } from "@/components/appform/student-proposal-form";
-import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { ProposalAnalyticsCard } from "@/components/dashboard/student/proposal-analytics-card";
 import { SquircleIcon, type IconTone } from "@/components/dashboard/shared/icon-badge";
 import { StudentWelcomeBanner } from "@/components/dashboard/student/student-welcome-banner";
-import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { AcademicProjectCard } from "@/components/dashboard/shared/academic-project-card";
@@ -278,7 +276,7 @@ function StudentDashboardInner() {
     icon: typeof Users;
     tone: IconTone;
   }[] = [
-      { title: "My Group", desc: "Members, join code & guide", href: "/dashboard/student?view=group", icon: Users, tone: "blue" },
+
       { title: "Topic Proposal", desc: "Draft and submit your idea", href: "/dashboard/student?view=proposal", icon: FileText, tone: "emerald" },
       { title: "Tasks & Milestones", desc: "Track deliverables and progress", href: "/dashboard/student?view=milestones", icon: Target, tone: "violet" },
       { title: "Uploads", desc: "Submit files and versions", href: "/dashboard/student?view=uploads", icon: FileUp, tone: "amber" },
@@ -294,17 +292,6 @@ function StudentDashboardInner() {
             firstName={session?.user?.name?.split(" ")[0]}
             nextStep={overview.student_next_step}
             primaryGroup={primaryGroup}
-          />
-
-          <AdmincnOverviewGrid
-            {...buildAdmincnOverviewProps({
-              roleLabel: "Student",
-              overview,
-              groups,
-              projects,
-              marks,
-              reviews,
-            })}
           />
 
           <ProjectLifecycleStepper currentStage={lifecycleInfo.stage} stageStatuses={lifecycleInfo.statuses} />
@@ -323,7 +310,6 @@ function StudentDashboardInner() {
               {primaryGroup.projects.length > 0 && (
                 <WireframeCard
                   title="Submitted Project Proposals"
-                  subtitle="All 3 preference proposals, visibility settings, PDFs, and review feedback"
                   className="xl:col-span-8"
                   action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/appform">Manage in Wizard</Link></Button>}
                 >
@@ -341,7 +327,6 @@ function StudentDashboardInner() {
                             <AcademicProjectCard
                               id={p.id}
                               title={p.title}
-                              subtitle={`Guide: ${guideName}`}
                               abstract={p.abstract}
                               domain={p.domain}
                               status={p.status}
@@ -385,7 +370,6 @@ function StudentDashboardInner() {
                                 <AcademicProjectCard
                                   id={p.id}
                                   title={p.title}
-                                  subtitle={`Guide: ${guideName}`}
                                   abstract={p.abstract}
                                   domain={p.domain}
                                   status={p.status}
@@ -439,353 +423,173 @@ function StudentDashboardInner() {
           )}
 
           <div className="grid gap-4 xl:grid-cols-12">
-            <div className="flex flex-col gap-3 xl:col-span-8">
-              <div>
-                <h3 className="text-base font-semibold tracking-tight">Project Progress</h3>
-                <p className="text-xs text-muted-foreground">Your current milestone completion at a glance</p>
-              </div>
-              <Card className="flex-1 border-border shadow-xs">
-                <CardContent className="p-5">
+            <Card className="h-full gap-0 border-border py-0 shadow-xs xl:col-span-8">
+              <CardHeader className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-0">
+                <div className="min-w-0 space-y-0.5">
+                  <CardTitle className="text-base font-semibold tracking-tight">
+                    Project Progress
+                  </CardTitle>
+
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {overview.student_project_status ? (
+                    <StatusBadge status={overview.student_project_status} />
+                  ) : (
+                    <Badge variant="secondary">No status</Badge>
+                  )}
+                  <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" asChild>
+                    <Link href="/dashboard/student?view=milestones">
+                      Milestones
+                      <ArrowUpRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-1 flex-col justify-between gap-6 p-5">
                   <div className="space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
+                      <div className="flex min-w-0 items-center gap-4">
                         {/* Circular Radial Progress Ring */}
-                        <div className="relative flex size-14 shrink-0 items-center justify-center">
-                          <svg className="size-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+                        <div className="relative flex size-16 shrink-0 items-center justify-center">
+                          <svg className="size-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
                             <circle
-                              cx="28"
-                              cy="28"
-                              r="22"
+                              cx="32"
+                              cy="32"
+                              r="25"
                               strokeWidth="5"
                               fill="none"
                               className="stroke-muted"
                             />
                             <circle
-                              cx="28"
-                              cy="28"
-                              r="22"
+                              cx="32"
+                              cy="32"
+                              r="25"
                               strokeWidth="5"
                               fill="none"
                               strokeLinecap="round"
-                              strokeDasharray={138.23}
-                              strokeDashoffset={138.23 - (138.23 * taskProgress) / 100}
-                              className="stroke-primary transition-all duration-500"
+                              strokeDasharray={157.08}
+                              strokeDashoffset={157.08 - (157.08 * taskProgress) / 100}
+                              style={{ stroke: "var(--chart-1)" }}
+                              className="transition-all duration-500"
                             />
                           </svg>
                           <span className="absolute font-mono text-xs font-semibold tabular-nums">
                             {taskProgress}%
                           </span>
                         </div>
-                        <div>
-                          <p className="text-sm font-semibold">{primaryProject?.title ?? "No project selected yet"}</p>
-                          <p className="text-xs text-muted-foreground">{primaryProject?.domain ?? "Choose a domain when creating your proposal"}</p>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate text-sm font-semibold sm:text-base">
+                            {primaryProject?.title ?? "No project selected yet"}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {primaryProject?.domain ?? "Choose a domain when creating your proposal"}
+                          </p>
                         </div>
                       </div>
-                      {overview.student_project_status ? <StatusBadge status={overview.student_project_status} /> : <Badge variant="secondary">No status</Badge>}
                     </div>
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span>Task &amp; Milestone Completion</span>
-                        <span className="font-mono font-medium text-foreground">
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
                           {completedTasks} / {totalTasks} tasks ({taskProgress}%)
                         </span>
                       </div>
                       <Progress value={taskProgress} className="h-2" />
                     </div>
+                  </div>
 
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
-                        <SquircleIcon icon={UserCheck} tone="emerald" size="sm" />
-                        <div className="min-w-0">
-                          <p className="text-[11px] text-muted-foreground">Faculty Guide</p>
-                          <p className="truncate text-sm font-medium">{guideName}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
-                        <SquircleIcon icon={Users} tone="blue" size="sm" />
-                        <div className="min-w-0">
-                          <p className="text-[11px] text-muted-foreground">Project Group</p>
-                          <p className="truncate text-sm font-medium">{primaryGroup?.name ?? "No group yet"}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3">
-                        <SquircleIcon icon={CalendarClock} tone="amber" size="sm" />
-                        <div className="min-w-0">
-                          <p className="text-[11px] text-muted-foreground">Next Deadline</p>
-                          <p className="truncate text-sm font-medium">{overview.student_next_deadline ? formatDate(overview.student_next_deadline.due_at) : "No upcoming deadline"}</p>
-                        </div>
+                  {/* Direct on-card summary strip (zero nested boxes) */}
+                  <div className="grid gap-4 border-t border-border/60 pt-4 sm:grid-cols-3 sm:divide-x sm:divide-border/60">
+                    <div className="flex items-start gap-3">
+                      <SquircleIcon icon={UserCheck} tone="emerald" size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground">Faculty Guide</p>
+                        <p className="mt-0.5 truncate text-sm font-medium">{guideName}</p>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <WireframeCard title="Upcoming Deadlines" subtitle="Milestones and review schedules" className="xl:col-span-4">
-              {upcomingDeadlines.length === 0 ? (
-                <EmptyState title="No upcoming deadlines" description="Milestone and review dates will appear here." icon={CalendarClock} compact />
-              ) : (
-                <Timeline defaultValue={1} className="pt-1">
-                  {upcomingDeadlines.map((item, idx) => (
-                    <TimelineItem
-                      key={`${item.kind}-${item.title}-${idx}`}
-                      step={idx + 1}
-                      className="pb-5 last:pb-0"
-                    >
-                      <TimelineHeader>
-                        <TimelineSeparator />
-                        <TimelineDate className="font-mono text-[11px]">
-                          {formatDate(item.date)}
-                        </TimelineDate>
-                        <TimelineTitle className="text-xs font-semibold">
-                          {item.title}
-                        </TimelineTitle>
-                        <TimelineIndicator
-                          className={
-                            idx === 0
-                              ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/15"
-                              : "border-border bg-muted"
-                          }
-                        />
-                      </TimelineHeader>
-                      <TimelineContent className="text-xs">
-                        {item.kind}
-                      </TimelineContent>
-                    </TimelineItem>
-                  ))}
-                </Timeline>
-              )}
-            </WireframeCard>
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-semibold tracking-tight">Workspace Services</h3>
-                <p className="text-xs text-muted-foreground">Everything you need to manage your capstone project.</p>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {quickServices.map((svc) => (
-                <Link key={svc.href} href={svc.href} className="group">
-                  <Card className="h-full gap-0 py-0 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm">
-                    <CardContent className="flex items-start gap-3 p-4">
-                      <SquircleIcon icon={svc.icon} tone={svc.tone} size="md" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium leading-tight group-hover:text-primary">{svc.title}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">{svc.desc}</p>
-                      </div>
-                      <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-12">
-            <div className="flex flex-col gap-3 xl:col-span-7">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold tracking-tight">My Tasks</h3>
-                  <p className="text-xs text-muted-foreground">Open work assigned to you</p>
-                </div>
-                <Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/dashboard/student?view=milestones">View all</Link></Button>
-              </div>
-              <Card className="flex-1 shadow-xs">
-                <CardContent className="p-5">
-                  {openTasks.length === 0 ? (
-                    <EmptyState title="No open tasks" description="You're all caught up. New tasks from milestones will appear here." icon={CheckCircle2} compact />
-                  ) : (
-                    <ItemGroup className="rounded-lg border">
-                      {openTasks.slice(0, 5).map((t, idx) => (
-                        <React.Fragment key={t.id}>
-                          <Item size="sm">
-                            <ItemMedia variant="icon"><Clock3 className="size-3.5 text-primary" /></ItemMedia>
-                            <ItemContent>
-                              <ItemTitle className="text-xs">{t.title}</ItemTitle>
-                              <ItemDescription className="text-xs">{t.milestoneTitle} • {t.due_date ? formatDate(t.due_date) : "No due date"}</ItemDescription>
-                            </ItemContent>
-                            <ItemActions><StatusBadge status={t.status} /></ItemActions>
-                          </Item>
-                          {idx < Math.min(5, openTasks.length) - 1 && <ItemSeparator />}
-                        </React.Fragment>
-                      ))}
-                    </ItemGroup>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <WireframeCard
-              title="My Group"
-              subtitle="Team, leader and guide details"
-              className="xl:col-span-5"
-              action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/dashboard/student?view=group">Manage</Link></Button>}
-            >
-              {!primaryGroup ? (
-                <EmptyState title="Not in a group yet" description="Create a new team or join with a code." icon={Users} compact action={<Button size="sm" asChild><Link href="/dashboard/student?view=group">Create / Join Group</Link></Button>} />
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <SquircleIcon icon={Users} tone="blue" size="md" />
+                    <div className="flex items-start gap-3 sm:pl-4">
+                      <SquircleIcon icon={Users} tone="blue" size="sm" />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{primaryGroup.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {primaryGroup.members.length}/{primaryGroup.max_members} members · {primaryGroup.status.replaceAll("_", " ")}
+                        <p className="text-[11px] text-muted-foreground">Project Group</p>
+                        <p className="mt-0.5 truncate text-sm font-medium">{primaryGroup?.name ?? "No group yet"}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3 sm:pl-4">
+                      <SquircleIcon icon={CalendarClock} tone="amber" size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground">Next Deadline</p>
+                        <p className="mt-0.5 truncate text-sm font-medium">
+                          {overview.student_next_deadline ? formatDate(overview.student_next_deadline.due_at) : "No upcoming deadline"}
                         </p>
                       </div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1.5 font-mono text-[11px]"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(primaryGroup.join_code);
-                        toast.success(`Copied join code ${primaryGroup.join_code}`);
-                      }}
-                    >
-                      {primaryGroup.join_code}
-                      <Copy className="size-3 text-muted-foreground" />
-                    </Button>
                   </div>
+              </CardContent>
+            </Card>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-lg border border-border/70 bg-muted/35 p-3">
-                      <p className="text-[11px] text-muted-foreground">Project</p>
-                      <p className="mt-1 line-clamp-2 text-xs font-semibold text-foreground">{primaryProject?.title ?? "No proposal yet"}</p>
-                    </div>
-                    <div className="rounded-lg border border-border/70 bg-muted/35 p-3">
-                      <p className="text-[11px] text-muted-foreground">Faculty Guide</p>
-                      <p className="mt-1 truncate text-xs font-semibold text-foreground">{guideName}</p>
-                    </div>
-                  </div>
+            <WireframeCard
+              title="Upcoming Deadlines"
+              metric={upcomingDeadlines.length > 0 ? `${upcomingDeadlines.length} scheduled` : undefined}
+              className="xl:col-span-4"
+            >
+              {upcomingDeadlines.length === 0 ? (
+                <EmptyState title="No upcoming deadlines" description="Milestone and review dates will appear here." icon={CalendarClock} compact />
+              ) : (
+                <div className="flex h-full flex-col justify-between gap-4">
+                  <div className="divide-y divide-border/60">
+                    {upcomingDeadlines.map((item, idx) => {
+                      const d = new Date(item.date);
+                      const valid = !Number.isNaN(d.getTime());
+                      const monthLabel = valid ? d.toLocaleDateString(undefined, { month: "short" }) : "TBD";
+                      const dayLabel = valid ? d.toLocaleDateString(undefined, { day: "2-digit" }) : "--";
+                      const yearLabel = valid ? String(d.getFullYear()) : "";
+                      const isToday = valid && d.toDateString() === new Date().toDateString();
 
-                  <div className="space-y-2 border-t border-border/70 pt-3">
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>Team Members</span>
-                      <span className="font-mono">{primaryGroup.members.length} Active</span>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {primaryGroup.members.map((m) => {
-                        const memberInitials = `${m.first_name?.[0] ?? ""}${m.last_name?.[0] ?? ""}`.toUpperCase() || "ST";
-                        return (
-                          <div
-                            key={m.id}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${m.is_leader
-                                  ? "bg-primary text-primary-foreground"
-                                  : "border border-border bg-card text-foreground"
-                                  }`}
-                              >
-                                {memberInitials}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-medium text-foreground">
-                                  {m.first_name} {m.last_name}
-                                </p>
-                                <p className="truncate font-mono text-[10px] text-muted-foreground">
-                                  {m.roll_no}
-                                </p>
-                              </div>
-                            </div>
-                            {m.is_leader && (
-                              <Badge variant="secondary" className="shrink-0 text-[10px]">
-                                Leader
-                              </Badge>
-                            )}
+                      return (
+                        <div
+                          key={`${item.kind}-${item.title}-${idx}`}
+                          className="flex items-start gap-3.5 py-3 first:pt-0 last:pb-0"
+                        >
+                          <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[var(--chart-4)]/14 leading-none text-[var(--chart-4)]">
+                            <span className="text-[10px] font-semibold uppercase tracking-wide">
+                              {monthLabel}
+                            </span>
+                            <span className="mt-0.5 font-mono text-base font-semibold tabular-nums">
+                              {dayLabel}
+                            </span>
                           </div>
-                        );
-                      })}
-                    </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                {item.title}
+                              </p>
+                              {isToday && (
+                                <Badge
+                                  variant="outline"
+                                  className="shrink-0 rounded-full border-[var(--chart-4)]/30 bg-[var(--chart-4)]/12 text-[11px] text-[var(--chart-4)]"
+                                >
+                                  Today
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {item.kind}{yearLabel ? ` · ${yearLabel}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-            </WireframeCard>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-12">
-            <WireframeCard
-              title="Recent Submissions"
-              subtitle="Your latest uploaded files and versions"
-              className="xl:col-span-7"
-              action={<Button size="sm" variant="outline" className="h-7 text-xs" asChild><Link href="/dashboard/student?view=uploads">{isGroupLeader ? "Upload" : "View all"}</Link></Button>}
-            >
-              {!isGroupLeader && (
-                <Alert className="border-amber-500/30 bg-amber-500/5 py-2">
-                  <Lock className="size-3.5 text-amber-600" />
-                  <AlertTitle className="text-xs">Leader-only uploads</AlertTitle>
-                  <AlertDescription className="text-xs text-muted-foreground">Only the group leader can submit files. You can still review versions here.</AlertDescription>
-                </Alert>
-              )}
-              {submissions.length === 0 ? (
-                <EmptyState title="No submissions yet" description="Upload your milestone deliverables to track versions." icon={FileUp} compact />
-              ) : (
-                <ItemGroup className="rounded-lg border">
-                  {submissions.slice(0, 4).map((s, idx) => (
-                    <React.Fragment key={s.id}>
-                      <Item size="sm">
-                        <ItemMedia variant="icon"><FileUp className="size-3.5 text-primary" /></ItemMedia>
-                        <ItemContent>
-                          <ItemTitle className="text-xs">
-                            <span className="truncate">{s.file_name}</span>
-                            <Badge variant="outline" className="text-[10px]">v{s.version}</Badge>
-                          </ItemTitle>
-                          <ItemDescription className="text-xs">{formatDate(s.created_at)}</ItemDescription>
-                        </ItemContent>
-                        <ItemActions><StatusBadge status={s.status} /></ItemActions>
-                      </Item>
-                      {idx < Math.min(4, submissions.length) - 1 && <ItemSeparator />}
-                    </React.Fragment>
-                  ))}
-                </ItemGroup>
-              )}
-            </WireframeCard>
-
-            <WireframeCard
-              title="Feedback & Marks"
-              subtitle="Latest guide comments and published results"
-              className="xl:col-span-5"
-              action={<Button size="sm" variant="link" className="h-6 px-0 text-xs" asChild><Link href="/dashboard/student?view=reviews">Full breakdown</Link></Button>}
-            >
-              {feedback.length === 0 && marks.length === 0 ? (
-                <EmptyState title="No feedback or marks yet" description="Comments and grades will show up here once available." icon={MessageSquare} compact />
-              ) : (
-                <div className="space-y-3">
-                  {feedback.length > 0 && (
-                    <ItemGroup className="rounded-lg border">
-                      {feedback.slice(0, 2).map((fb, idx) => (
-                        <React.Fragment key={fb.id}>
-                          <Item size="sm">
-                            <ItemMedia variant="icon"><MessageSquare className="size-3.5 text-primary" /></ItemMedia>
-                            <ItemContent>
-                              <ItemTitle className="text-xs">{fb.author_name ?? "Guide"}</ItemTitle>
-                              <ItemDescription className="text-xs line-clamp-2">{fb.message}</ItemDescription>
-                            </ItemContent>
-                          </Item>
-                          {idx < Math.min(2, feedback.length) - 1 && <ItemSeparator />}
-                        </React.Fragment>
-                      ))}
-                    </ItemGroup>
-                  )}
-                  {marks.slice(0, 1).map((m) => (
-                    <div key={m.project_id} className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
-                      <div>
-                        <p className="text-xs font-medium">Published Marks</p>
-                        <p className="text-[11px] text-muted-foreground">{m.project_title ?? "Project"}</p>
-                      </div>
-                      {m.marks_visible && m.total_marks !== null && m.total_marks !== undefined ? (
-                        <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">{m.total_marks}/100 {m.grade ? `(${m.grade})` : ""}</Badge>
-                      ) : (
-                        <Badge variant="secondary">Hidden until published</Badge>
-                      )}
-                    </div>
-                  ))}
+                  <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                    <span>Synced with review schedule</span>
+                    <Link
+                      href="/dashboard/student?view=reviews"
+                      className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                      View all →
+                    </Link>
+                  </div>
                 </div>
               )}
             </WireframeCard>

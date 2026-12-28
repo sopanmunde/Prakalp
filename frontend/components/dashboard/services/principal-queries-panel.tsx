@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -102,18 +105,17 @@ export function PrincipalQueriesPanel({
   return (
     <div className="space-y-4">
       {canCreate && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+        <Card className="gap-0 py-0 shadow-xs">
+          <CardHeader className="space-y-0.5 px-5 pt-5 pb-0">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
               <MessageSquare className="size-4 text-primary" />
               Send Principal Remark or Information Query
-            </h3>
-            <p className="text-xs text-muted-foreground">
+            </CardTitle>
+            <CardDescription className="text-xs">
               Request updates or clarification from Coordinators, HODs, or Faculty without modifying academic approvals.
-            </p>
-          </div>
-          <Card className="shadow-xs">
-            <CardContent className="pt-5">
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-5">
             <form onSubmit={handleCreate} className="space-y-3">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field>
@@ -156,21 +158,21 @@ export function PrincipalQueriesPanel({
               </Button>
             </form>
           </CardContent>
-          </Card>
-        </div>
+        </Card>
       )}
 
-      <div className="space-y-3">
-        <div>
-          <h3 className="text-base font-semibold tracking-tight">Principal Remarks &amp; Queries</h3>
-          <p className="text-xs text-muted-foreground">
+      <Card className="gap-0 py-0 shadow-xs">
+        <CardHeader className="space-y-0.5 px-5 pt-5 pb-0">
+          <CardTitle className="text-base font-semibold tracking-tight">
+            Principal Remarks &amp; Queries
+          </CardTitle>
+          <CardDescription className="text-xs">
             {canCreate
               ? "Track submitted queries and department responses."
               : "Respond to institutional queries raised by the Principal."}
-          </p>
-        </div>
-        <Card className="shadow-xs">
-          <CardContent className="space-y-3 pt-5">
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-5">
           {queries.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -178,8 +180,9 @@ export function PrincipalQueriesPanel({
               description="Principal remarks and department responses will appear here."
             />
           ) : (
-            queries.map((q) => (
-              <div key={q.id} className="space-y-2 rounded-lg border p-4">
+            <div className="divide-y divide-border/60">
+            {queries.map((q) => (
+              <div key={q.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-medium">{q.subject}</div>
                   <div className="flex items-center gap-2">
@@ -193,7 +196,7 @@ export function PrincipalQueriesPanel({
                 </div>
                 <p className="text-sm text-muted-foreground">{q.message}</p>
                 {q.response ? (
-                  <div className="rounded-md bg-muted/60 p-3 text-sm">
+                  <div className="border-l-2 border-border/80 pl-3 text-sm">
                     <span className="font-semibold">
                       Response ({q.responded_by_name ?? "Department"}):
                     </span>{" "}
@@ -218,11 +221,11 @@ export function PrincipalQueriesPanel({
                   </div>
                 ) : null}
               </div>
-            ))
+            ))}
+            </div>
           )}
         </CardContent>
-        </Card>
-      </div>
+      </Card>
     </div>
   );
 }

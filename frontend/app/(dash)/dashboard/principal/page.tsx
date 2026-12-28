@@ -305,7 +305,7 @@ function PrincipalDashboardInner() {
               {overview.departments_summary.length === 0 ? (
                 <EmptyState title="No departments configured" compact />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {overview.departments_summary.map((dept, idx) => (
                     <React.Fragment key={dept.id}>
                       <Item size="sm">
@@ -368,7 +368,7 @@ function PrincipalDashboardInner() {
                   compact
                 />
               ) : (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {lockedAwaiting.map((item, idx) => (
                     <React.Fragment key={item.project_id}>
                       <Item size="sm" className="flex-col items-stretch gap-2">
@@ -437,8 +437,8 @@ function PrincipalDashboardInner() {
                 </ButtonGroup>
               }
             >
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-lg border p-2.5">
+              <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
+                <div className="px-2 py-1">
                   <div className="text-xl font-bold tabular-nums">
                     {analytics?.pass_rate ?? 0}%
                   </div>
@@ -446,7 +446,7 @@ function PrincipalDashboardInner() {
                     Pass rate
                   </div>
                 </div>
-                <div className="rounded-lg border p-2.5">
+                <div className="px-2 py-1">
                   <div className="text-xl font-bold tabular-nums">
                     {analytics?.average_marks ?? 0}
                   </div>
@@ -454,7 +454,7 @@ function PrincipalDashboardInner() {
                     Avg marks
                   </div>
                 </div>
-                <div className="rounded-lg border p-2.5">
+                <div className="px-2 py-1">
                   <div className="text-xl font-bold tabular-nums">
                     {analytics?.published_count ?? 0}
                   </div>
@@ -516,7 +516,7 @@ function PrincipalDashboardInner() {
                 </FieldGroup>
               </form>
               {announcements.length > 0 && (
-                <ItemGroup className="rounded-lg border">
+                <ItemGroup>
                   {announcements.slice(0, 2).map((a, idx) => (
                     <React.Fragment key={a.id}>
                       <Item size="sm" className="px-2.5 py-2">
@@ -611,7 +611,7 @@ function PrincipalDashboardInner() {
                 compact
               />
             ) : (
-              <ItemGroup className="rounded-lg border">
+              <ItemGroup>
                 {selectedDeptGroups.map((g, idx) => (
                   <React.Fragment key={g.id}>
                     <Item size="sm">

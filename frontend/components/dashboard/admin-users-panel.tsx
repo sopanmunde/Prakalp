@@ -362,7 +362,7 @@ export function AdminUsersPanel({
             {pendingUsers.length > 1 ? "s" : ""}
           </AlertTitle>
           <AlertDescription className="mt-2">
-            <ItemGroup className="rounded-lg border bg-background">
+            <ItemGroup>
               {pendingUsers.map((pending, idx) => (
                 <React.Fragment key={pending.id}>
                   <Item size="sm">
@@ -740,7 +740,7 @@ export function AdminUsersPanel({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {auditLogs.slice(0, 10).map((log, idx) => (
                 <React.Fragment key={log.id}>
                   <Item size="sm">

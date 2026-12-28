@@ -224,7 +224,7 @@ export function AnnouncementsPanel({
             />
           ) : (
             <ScrollArea className="max-h-[420px]">
-              <ItemGroup className="rounded-xl border divide-y">
+              <ItemGroup className="divide-y divide-border/60">
                 {announcements.map((a) => {
                   const scopeTone: IconTone =
                     a.scope === "DEPARTMENT"
@@ -239,7 +239,7 @@ export function AnnouncementsPanel({
                         ? "bg-violet-500/15 text-violet-500 border-violet-500/20"
                         : "bg-blue-500/15 text-blue-500 border-blue-500/20";
                   return (
-                    <Item key={a.id} size="sm" className="items-start gap-3 p-4">
+                    <Item key={a.id} size="sm" className="items-start gap-3 px-0 py-4 first:pt-0 last:pb-0">
                       <SquircleIcon icon={BellRing} tone={scopeTone} size="sm" />
                       <ItemContent>
                         <ItemHeader>

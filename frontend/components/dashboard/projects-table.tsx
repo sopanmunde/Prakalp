@@ -404,7 +404,7 @@ export function ProjectsTable({
           </SheetHeader>
           <ScrollArea className="flex-1 px-6 py-4">
             <div className="space-y-4 text-sm">
-              <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2.5">
                   <SquircleIcon icon={FileText} tone="emerald" size="sm" />
                   <span className="text-xs font-medium">{selectedProject?.visibility ?? "PRIVATE"}</span>
@@ -413,12 +413,12 @@ export function ProjectsTable({
               </div>
               <div>
                 <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Submitted Abstract</h4>
-                <p className="whitespace-pre-wrap rounded-xl border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
+                <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
                   {selectedProject?.abstract}
                 </p>
               </div>
               {selectedProject && (
-                <div className="flex items-center justify-between rounded-xl border p-3">
+                <div className="flex items-center justify-between border-t border-border/60 pt-3">
                   <span className="text-xs font-medium">Proposal PDF</span>
                   <PdfPreviewDialog
                     projectId={selectedProject.id}
@@ -447,7 +447,7 @@ export function ProjectsTable({
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
             {reviewTarget && (
-              <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <span className="text-xs font-medium">{reviewTarget.group_name ?? "Group"}</span>
                 <PdfPreviewDialog
                   projectId={reviewTarget.id}
