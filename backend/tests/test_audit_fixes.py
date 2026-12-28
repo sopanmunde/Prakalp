@@ -126,3 +126,51 @@ def test_audit_02_set_password_does_not_enumerate_accounts(client: TestClient) -
     )
     assert unknown.status_code == wrong_token.status_code
     assert unknown.json() == wrong_token.json()
+
+
+def test_audit_03_dev_mode_rejects_non_local_database(monkeypatch) -> None:
+    """Development mode must not be usable against a shared remote database."""
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:pass@remote.example.com:5432/prakalp")
+    monkeypatch.setenv("JWT_SECRET", "test-secret-minimum-32-characters-long-123")
+    monkeypatch.setenv("AUTO_INIT_DB", "false")
+    monkeypatch.setenv("AUTO_SEED_DEMO", "false")
+    with __import__("pytest").raises((ValueError, ValidationError)):
+        Settings(_env_file=None)
+
+
+def test_audit_03_production_requires_strong_secret_and_disables_auto_flags(monkeypatch) -> None:
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:pass@remote.example.com:5432/prakalp")
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("AUTO_INIT_DB", raising=False)
+    monkeypatch.delenv("AUTO_SEED_DEMO", raising=False)
+    with __import__("pytest").raises((ValueError, ValidationError)):
+        Settings(_env_file=None)
+
+    monkeypatch.setenv("JWT_SECRET", "a-strong-random-secret-that-is-32-chars-min")
+    settings = Settings(_env_file=None)
+    assert settings.auto_init_db is False
+    assert settings.auto_seed_demo is False
+
+
+def test_audit_03_deployment_config_has_no_weak_defaults() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    wrangler = (root / "backend" / "wrangler.jsonc").read_text(encoding="utf-8")
+    example = (root / ".env.example").read_text(encoding="utf-8")
+
+    assert "JWT_SECRET: ${JWT_SECRET:-dev-only" not in compose
+    assert "AUTO_SEED_DEMO: \"true\"" not in compose
+    assert "REPLACE_WITH_VERCEL_DOMAIN" not in wrangler
+    assert "replace-with-a-32-plus-char-random-secret" not in example
