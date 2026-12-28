@@ -49,7 +49,6 @@ import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
 import { AnalyticsReportsPanel } from "@/components/dashboard/services/analytics-reports-panel";
 import { AnnouncementsPanel } from "@/components/dashboard/services/announcements-panel";
-import { AuditLogsPanel } from "@/components/dashboard/services/audit-logs-panel";
 import { DepartmentsSetupPanel } from "@/components/dashboard/services/admin-ops-panels";
 import { MarksPipelinePanel } from "@/components/dashboard/services/academic-workflow-panels";
 import { PrincipalQueriesPanel } from "@/components/dashboard/services/principal-queries-panel";
@@ -59,7 +58,6 @@ import {
   workspaceApi,
   type AnalyticsDto,
   type AnnouncementDto,
-  type AuditLogDto,
   type DepartmentDto,
   type GroupDto,
   type ProjectDto,
@@ -82,7 +80,6 @@ function PrincipalDashboardInner() {
   const [marks, setMarks] = useState<ProjectMarksDto[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsDto | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +95,7 @@ function PrincipalDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
-      const [ov, depts, projs, grps, mrks, anl, anns, logs] = await Promise.all([
+      const [ov, depts, projs, grps, mrks, anl, anns] = await Promise.all([
         workspaceApi.overview(),
         listDepartments(),
         apiFetch<ProjectDto[]>("/projects?limit=100"),
@@ -106,7 +103,6 @@ function PrincipalDashboardInner() {
         workspaceApi.listMarks(),
         workspaceApi.analytics(),
         workspaceApi.listAnnouncements(),
-        apiFetch<AuditLogDto[]>("/admin/audit-logs?limit=50"),
       ]);
       setOverview(ov);
       setDepartments(depts);
@@ -115,7 +111,6 @@ function PrincipalDashboardInner() {
       setMarks(mrks);
       setAnalytics(anl);
       setAnnouncements(anns);
-      setAuditLogs(logs);
     } catch (err) {
       setError(
         err instanceof Error
@@ -594,7 +589,6 @@ function PrincipalDashboardInner() {
           />
         </div>
       )}
-      {activeView === "audit" && <AuditLogsPanel logs={auditLogs} />}
 
       <Dialog
         open={selectedDept !== null}

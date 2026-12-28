@@ -119,7 +119,7 @@ def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
     assert client.get("/api/v1/admin/users").status_code == 401
     assert client.get("/api/v1/admin/users", headers=student_headers).status_code == 403
     assert client.get("/api/v1/admin/users", headers=faculty_headers).status_code == 403
-    assert client.get("/api/v1/admin/users", headers=principal_headers).status_code == 200
+    assert client.get("/api/v1/admin/users", headers=principal_headers).status_code == 403
     assert client.get("/api/v1/admin/users", headers=admin_headers).status_code == 200
 
     payload = {

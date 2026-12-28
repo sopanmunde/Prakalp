@@ -91,7 +91,6 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "erp.import",
     ),
     "PRINCIPAL": (
-        "users.read",
         "departments.read",
         "academic_years.read",
         "batches.read",
@@ -109,7 +108,6 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "announcements.read",
         "announcements.manage",
         "reports.read",
-        "audit.read",
         "dashboard.read",
         "queries.read",
         "queries.manage",

@@ -29,7 +29,6 @@ export const ROLE_MENU_CONFIGS: RoleMenuConfig[] = [
       { key: "analytics", label: "Analytics and reports", view: "analytics" },
       { key: "results", label: "Results to publish", view: "results" },
       { key: "announcements", label: "Announcements", view: "announcements" },
-      { key: "audit", label: "Audit log", view: "audit" },
     ],
   },
   {

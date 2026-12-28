@@ -373,3 +373,33 @@ def test_audit_10_unassigned_students_registered_once_with_access_control(client
     assert client.get("/api/v1/groups/unassigned-students", headers=principal).status_code == 403
     assert client.get("/api/v1/groups/unassigned-students", headers=coordinator).status_code == 200
     assert client.get("/api/v1/groups/unassigned-students", headers=admin).status_code == 200
+
+
+def test_audit_11_principal_limited_to_final_figures(client: TestClient) -> None:
+    """Principal sees final figures, but not user PII lists or audit logs."""
+    principal = login_as(client, "principal@prakalp.edu")
+    admin = login_as(client, "admin@prakalp.edu")
+    student = login_as(client, "student@prakalp.edu")
+
+    for path in ("/api/v1/admin/users", "/api/v1/admin/audit-logs"):
+        assert client.get(path, headers=admin).status_code == 200
+        assert client.get(path, headers=principal).status_code == 403
+        assert client.get(path, headers=student).status_code == 403
+
+    assert client.get("/api/v1/workspace/analytics", headers=principal).status_code == 200
+
+
+def test_audit_11_docs_match_seed_accounts_and_password_warning() -> None:
+    """README and start.ps1 must document real seed logins and dev-only password."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    start = (root / "start.ps1").read_text(encoding="utf-8")
+
+    assert "faculty@prakalp.edu" in readme
+    assert "faculty@prakalp.edu" in start
+    assert "mentor@prakalp.edu" not in readme
+    assert "mentor@prakalp.edu" not in start
+    assert "development" in readme.lower() and "Password123!" in readme
+    assert "development" in start.lower() and "Password123!" in start
