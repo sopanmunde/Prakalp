@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import hmac
 import io
 import json
 import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import get_settings
 from app.database import get_db
 from app.email_service import send_email_notification
 from app.deps import (
@@ -79,6 +83,7 @@ from app.schemas import (
     UploadErrorOut,
     UserPublic,
 )
+from app.routers.projects import UPLOAD_ROOT
 from app.security import hash_password, hash_setup_token
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -592,7 +597,12 @@ def list_audit_logs(
     db: Session = Depends(get_db),
 ) -> list[AuditLogPublic]:
     capped_limit = min(max(limit, 1), 200)
-    logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(capped_limit)).all()
+    logs = db.scalars(
+        select(AuditLog)
+        .where(AuditLog.archived.is_(False))
+        .order_by(AuditLog.created_at.desc())
+        .limit(capped_limit)
+    ).all()
     return [AuditLogPublic.model_validate(item) for item in logs]
 
 
@@ -1342,7 +1352,9 @@ def _find_retention_candidates(db: Session, settings: RetentionSettingsOut) -> l
     candidates: list[RetentionCleanupCandidate] = []
     if settings.audit_log_retention_years > 0:
         cutoff = now - timedelta(days=365 * settings.audit_log_retention_years)
-        old_audits = list(db.scalars(select(AuditLog).where(AuditLog.created_at < cutoff)).all())
+        old_audits = list(
+            db.scalars(select(AuditLog).where(AuditLog.created_at < cutoff, AuditLog.archived.is_(False))).all()
+        )
         for a in old_audits:
             created = a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)
             candidates.append(
@@ -1385,36 +1397,84 @@ def preview_retention_cleanup(
     return RetentionPreviewOut(settings=settings, total_candidates=len(candidates), candidates=candidates)
 
 
+def _retention_confirmation_token(candidates: list[RetentionCleanupCandidate]) -> str:
+    """Bind the confirmation token to the exact candidate set shown in the dry run."""
+    fingerprint = "|".join(
+        f"{c.item_type}:{c.item_id}"
+        for c in sorted(candidates, key=lambda item: (item.item_type, item.item_id))
+    )
+    return hmac.new(get_settings().jwt_secret.encode("utf-8"), fingerprint.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+class RetentionExecuteRequest(BaseModel):
+    dry_run: bool = True
+    confirmation_token: str | None = None
+
+
 @router.post("/retention/execute")
 def execute_retention_cleanup(
+    payload: RetentionExecuteRequest | None = None,
     current_user: User = Depends(require_permission("settings.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
+    dry_run = payload.dry_run if payload else True
+    confirmation_token = payload.confirmation_token if payload else None
     settings = _load_retention_settings(db)
     candidates = _find_retention_candidates(db, settings)
-    deleted_audits = 0
-    deleted_files = 0
+    token = _retention_confirmation_token(candidates)
+    if dry_run:
+        return {
+            "dry_run": True,
+            "total_candidates": len(candidates),
+            "archived_audits": 0,
+            "deleted_audits": 0,
+            "deleted_files": 0,
+            "confirmation_token": token,
+        }
+    if not confirmation_token or not hmac.compare_digest(confirmation_token, token):
+        raise HTTPException(status_code=400, detail="Invalid confirmation token. Run a dry run first.")
+
+    now = datetime.now(timezone.utc)
+    archived_audits = 0
+    files_to_delete: list[Path] = []
     for c in candidates:
         uid = uuid.UUID(c.item_id)
         if c.item_type == "AUDIT_LOG":
             row = db.get(AuditLog, uid)
-            if row:
-                db.delete(row)
-                deleted_audits += 1
+            if row and not row.archived:
+                row.archived = True
+                row.archived_at = now
+                archived_audits += 1
         elif c.item_type in {"APPROVED_PDF", "UNSELECTED_PDF"}:
             proj = db.get(Project, uid)
             if proj and proj.pdf_file_path:
+                files_to_delete.append(Path(proj.pdf_file_path))
                 proj.pdf_file_path = None
                 proj.pdf_file_name = None
                 proj.pdf_uploaded_at = None
-                deleted_files += 1
     record_audit(
         db,
         actor_id=current_user.id,
         action="RETENTION_CLEANUP_EXECUTED",
         target_type="retention",
         target_id="manual_cleanup",
-        new_value={"deleted_audits": deleted_audits, "deleted_files": deleted_files},
+        new_value={"archived_audits": archived_audits, "deleted_files": len(files_to_delete)},
     )
     db.commit()
-    return {"deleted_audits": deleted_audits, "deleted_files": deleted_files}
+
+    upload_root = UPLOAD_ROOT.resolve()
+    deleted_files = 0
+    for file_path in files_to_delete:
+        resolved = file_path.resolve()
+        if resolved.is_relative_to(upload_root) and resolved.is_file():
+            resolved.unlink()
+            deleted_files += 1
+
+    return {
+        "dry_run": False,
+        "total_candidates": len(candidates),
+        "archived_audits": archived_audits,
+        "deleted_audits": 0,
+        "deleted_files": deleted_files,
+        "confirmation_token": None,
+    }

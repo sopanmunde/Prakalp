@@ -240,3 +240,72 @@ def test_audit_05_profile_locks_department_and_roll_after_first_save(client: Tes
         json={"department_id": ece["id"], "roll_number": "ECE-2026-777"},
     )
     assert second.status_code == 403
+
+
+def test_audit_06_retention_defaults_to_dry_run_and_requires_token(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+    dry = client.post("/api/v1/admin/retention/execute", headers=admin, json={})
+    assert dry.status_code == 200, dry.text
+    assert dry.json()["dry_run"] is True
+    assert dry.json()["confirmation_token"]
+
+    execute_without_token = client.post(
+        "/api/v1/admin/retention/execute",
+        headers=admin,
+        json={"dry_run": False},
+    )
+    assert execute_without_token.status_code == 400
+
+
+def test_audit_06_retention_archives_audits_and_deletes_confirmed_file(client: TestClient, db_session, tmp_path, monkeypatch) -> None:
+    """Confirmed cleanup archives audit rows and unlinks only stored PDF files."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import select
+
+    from app.models import AuditLog, Project
+    from app.routers import admin as admin_router
+
+    admin = login_as(client, "admin@prakalp.edu")
+    monkeypatch.setattr(admin_router, "UPLOAD_ROOT", tmp_path)
+
+    pdf = tmp_path / "retention-test.pdf"
+    pdf.write_bytes(b"%PDF-1.4\nretention test\n")
+    proj = db_session.scalar(select(Project).order_by(Project.id))
+    assert proj is not None
+    proj.pdf_file_path = str(pdf)
+    now = datetime.now(timezone.utc)
+    proj.pdf_uploaded_at = now - timedelta(days=365 * 6)
+    old_log = AuditLog(
+        actor_id=None,
+        action="OLD_AUDIT_ENTRY",
+        target_type="retention_test",
+        target_id="audit-06",
+        created_at=now - timedelta(days=365 * 11),
+    )
+    db_session.add(old_log)
+    db_session.commit()
+    old_log_id = old_log.id
+
+    dry = client.post("/api/v1/admin/retention/execute", headers=admin, json={})
+    assert dry.status_code == 200, dry.text
+    token = dry.json()["confirmation_token"]
+    assert token
+    # Dry run must not modify the DB or the file.
+    assert pdf.exists()
+    assert db_session.get(AuditLog, old_log_id).archived is False
+
+    executed = client.post(
+        "/api/v1/admin/retention/execute",
+        headers=admin,
+        json={"dry_run": False, "confirmation_token": token},
+    )
+    assert executed.status_code == 200, executed.text
+    body = executed.json()
+    assert body["dry_run"] is False
+    assert body["deleted_audits"] == 0
+    assert body["archived_audits"] >= 1
+    assert body["deleted_files"] >= 1
+    assert not pdf.exists()
+    archived = db_session.get(AuditLog, old_log_id)
+    assert archived is not None and archived.archived is True
