@@ -482,16 +482,27 @@ export interface AnalyticsDto {
   rows: AnalyticsProjectRowDto[];
 }
 
-function _scopeQs(params?: { academic_year_id?: string; batch_id?: string }): string {
+export interface DashboardScopeParams {
+  academic_year_id?: string;
+  department_id?: string;
+  semester?: string;
+  class_name?: string;
+  batch_id?: string;
+}
+
+function _scopeQs(params?: DashboardScopeParams): string {
   const sp = new URLSearchParams();
   if (params?.academic_year_id && params.academic_year_id !== "ALL") sp.set("academic_year_id", params.academic_year_id);
+  if (params?.department_id && params.department_id !== "ALL") sp.set("department_id", params.department_id);
+  if (params?.semester && params.semester !== "ALL") sp.set("semester", params.semester);
+  if (params?.class_name && params.class_name !== "ALL") sp.set("class_name", params.class_name);
   if (params?.batch_id && params.batch_id !== "ALL") sp.set("batch_id", params.batch_id);
   const qs = sp.toString();
   return qs ? `?${qs}` : "";
 }
 
 export const workspaceApi = {
-  overview: (params?: { academic_year_id?: string; batch_id?: string }) =>
+  overview: (params?: DashboardScopeParams) =>
     apiFetch<WorkspaceOverviewDto>(`/workspace/overview${_scopeQs(params)}`),
   listMilestones: (projectId?: string) =>
     apiFetch<MilestoneDto[]>(projectId ? `/workspace/milestones?project_id=${projectId}` : "/workspace/milestones"),
@@ -525,7 +536,7 @@ export const workspaceApi = {
   updateRubric: (id: string, payload: { department_id?: string | null; name: string; criteria: Record<string, number> }) =>
     apiFetch<RubricTemplateDto>(`/workspace/rubrics/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteRubric: (id: string) => apiFetch<void>(`/workspace/rubrics/${id}`, { method: "DELETE" }),
-  listMarks: (params?: { academic_year_id?: string; batch_id?: string }) =>
+  listMarks: (params?: DashboardScopeParams) =>
     apiFetch<ProjectMarksDto[]>(`/workspace/marks${_scopeQs(params)}`),
   submitEvaluation: (payload: { project_id: string; review_id?: string | null; rubric_id?: string | null; marks: Record<string, number>; remarks?: string }) =>
     apiFetch<ProjectMarksDto>("/workspace/evaluations", { method: "POST", body: JSON.stringify(payload) }),
@@ -549,7 +560,7 @@ export const workspaceApi = {
     apiFetch<NotificationDto>(`/workspace/notifications/${id}/read`, { method: "POST", body: JSON.stringify({}) }),
   markAllNotificationsRead: () =>
     apiFetch<{ updated: number }>("/workspace/notifications/read-all", { method: "POST", body: JSON.stringify({}) }),
-  analytics: (params?: { academic_year_id?: string; batch_id?: string }) =>
+  analytics: (params?: DashboardScopeParams) =>
     apiFetch<AnalyticsDto>(`/workspace/analytics${_scopeQs(params)}`),
 };
 

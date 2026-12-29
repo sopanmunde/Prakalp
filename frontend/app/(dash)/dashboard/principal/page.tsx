@@ -43,6 +43,12 @@ import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overv
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import {
+  buildScopeApiParams,
+  buildYearBatchQuery,
+  DEFAULT_SCOPE_FILTER,
+  type YearBatchFilterValue,
+} from "@/components/dashboard/shared/academic-year-batch-filter";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
@@ -84,10 +90,8 @@ function PrincipalDashboardInner() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [yearBatchFilter, setYearBatchFilter] = useState<{
-    academicYearId: string;
-    batchId: string;
-  }>({ academicYearId: "ALL", batchId: "ALL" });
+  const [yearBatchFilter, setYearBatchFilter] =
+    useState<YearBatchFilterValue>(DEFAULT_SCOPE_FILTER);
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
@@ -98,20 +102,9 @@ function PrincipalDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
-      const scope = {
-        academic_year_id:
-          yearBatchFilter.academicYearId !== "ALL"
-            ? yearBatchFilter.academicYearId
-            : undefined,
-        batch_id:
-          yearBatchFilter.batchId !== "ALL"
-            ? yearBatchFilter.batchId
-            : undefined,
-      };
-      const sp = new URLSearchParams();
-      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
-      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
-      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
+      const scope = buildScopeApiParams(yearBatchFilter);
+      const filterQs = buildYearBatchQuery(yearBatchFilter);
+      const extraQs = filterQs ? `&${filterQs}` : "";
       const [ov, depts, projs, grps, mrks, anl, anns] = await Promise.all([
         workspaceApi.overview(scope),
         listDepartments(),

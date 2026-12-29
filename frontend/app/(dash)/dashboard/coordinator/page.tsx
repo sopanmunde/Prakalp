@@ -22,6 +22,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overview-grid";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import {
+  buildScopeApiParams,
+  buildYearBatchQuery,
+  DEFAULT_SCOPE_FILTER,
+  type YearBatchFilterValue,
+} from "@/components/dashboard/shared/academic-year-batch-filter";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { CoordinatorGroupsPanel } from "@/components/dashboard/coordinator-groups-panel";
 import { CoordinatorSettingsPanel } from "@/components/dashboard/coordinator-settings-panel";
@@ -64,10 +70,8 @@ function CoordinatorDashboardInner() {
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [marks, setMarks] = useState<ProjectMarksDto[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
-  const [yearBatchFilter, setYearBatchFilter] = useState<{
-    academicYearId: string;
-    batchId: string;
-  }>({ academicYearId: "ALL", batchId: "ALL" });
+  const [yearBatchFilter, setYearBatchFilter] =
+    useState<YearBatchFilterValue>(DEFAULT_SCOPE_FILTER);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,20 +86,9 @@ function CoordinatorDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
-      const scope = {
-        academic_year_id:
-          yearBatchFilter.academicYearId !== "ALL"
-            ? yearBatchFilter.academicYearId
-            : undefined,
-        batch_id:
-          yearBatchFilter.batchId !== "ALL"
-            ? yearBatchFilter.batchId
-            : undefined,
-      };
-      const sp = new URLSearchParams();
-      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
-      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
-      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
+      const scope = buildScopeApiParams(yearBatchFilter);
+      const filterQs = buildYearBatchQuery(yearBatchFilter);
+      const extraQs = filterQs ? `&${filterQs}` : "";
       const [ov, grps, projs, fac, guides, revs, mrks, anns] = await Promise.all([
         workspaceApi.overview(scope),
         apiFetch<GroupDto[]>(`/groups?limit=200${extraQs}`),

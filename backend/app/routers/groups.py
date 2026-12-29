@@ -17,6 +17,7 @@ from app.deps import (
     assert_department_scope,
     get_current_user,
     get_scoped_department_ids,
+    matches_group_filters,
     record_audit,
     require_permission,
     require_roles,
@@ -517,6 +518,9 @@ def suggest_equal_workload_guides(
 def list_groups(
     q: str | None = None,
     academic_year_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: uuid.UUID | None = None,
     limit: int = 50,
     offset: int = 0,
@@ -552,10 +556,17 @@ def list_groups(
         visible = [g for g in groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible = [g for g in groups if user_belongs_to_group(current_user, g)]
-    if academic_year_id is not None:
-        visible = [g for g in visible if g.academic_year_id == academic_year_id]
-    if batch_id is not None:
-        visible = [g for g in visible if g.batch_id == batch_id]
+    visible = [
+        g for g in visible
+        if matches_group_filters(
+            g,
+            academic_year_id=academic_year_id,
+            department_id=department_id,
+            semester=semester,
+            class_name=class_name,
+            batch_id=batch_id,
+        )
+    ]
     if q:
         ql = q.lower()
         visible = [

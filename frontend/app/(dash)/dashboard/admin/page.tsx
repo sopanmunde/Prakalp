@@ -58,6 +58,12 @@ import { AdmincnOverviewGrid } from "@/components/dashboard/shared/admincn-overv
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import {
+  buildScopeApiParams,
+  buildYearBatchQuery,
+  DEFAULT_SCOPE_FILTER,
+  type YearBatchFilterValue,
+} from "@/components/dashboard/shared/academic-year-batch-filter";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { DashboardStatCard } from "@/components/dashboard/shared/stat-card";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
@@ -122,10 +128,8 @@ function AdminDashboardInner() {
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [groups, setGroups] = useState<GroupDto[]>([]);
-  const [yearBatchFilter, setYearBatchFilter] = useState<{
-    academicYearId: string;
-    batchId: string;
-  }>({ academicYearId: "ALL", batchId: "ALL" });
+  const [yearBatchFilter, setYearBatchFilter] =
+    useState<YearBatchFilterValue>(DEFAULT_SCOPE_FILTER);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,21 +139,10 @@ function AdminDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
-      const scope = {
-        academic_year_id:
-          yearBatchFilter.academicYearId !== "ALL"
-            ? yearBatchFilter.academicYearId
-            : undefined,
-        batch_id:
-          yearBatchFilter.batchId !== "ALL"
-            ? yearBatchFilter.batchId
-            : undefined,
-      };
-      const sp = new URLSearchParams();
-      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
-      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
-      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
-      const sumQs = sp.toString() ? `?${sp.toString()}` : "";
+      const scope = buildScopeApiParams(yearBatchFilter);
+      const filterQs = buildYearBatchQuery(yearBatchFilter);
+      const extraQs = filterQs ? `&${filterQs}` : "";
+      const sumQs = filterQs ? `?${filterQs}` : "";
       const [ov, sum, usr, depts, yrs, btchs, rbs, projs, anns, logs, grps] =
         await Promise.all([
           workspaceApi.overview(scope),

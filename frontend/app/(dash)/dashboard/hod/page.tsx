@@ -34,6 +34,12 @@ import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-state";
 import { PdfPreviewDialog } from "@/components/dashboard/shared/pdf-preview-dialog";
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
+import {
+  buildScopeApiParams,
+  buildYearBatchQuery,
+  DEFAULT_SCOPE_FILTER,
+  type YearBatchFilterValue,
+} from "@/components/dashboard/shared/academic-year-batch-filter";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { GroupsPanel } from "@/components/dashboard/groups-panel";
@@ -102,10 +108,8 @@ function HodDashboardInner() {
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [marks, setMarks] = useState<ProjectMarksDto[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsDto | null>(null);
-  const [yearBatchFilter, setYearBatchFilter] = useState<{
-    academicYearId: string;
-    batchId: string;
-  }>({ academicYearId: "ALL", batchId: "ALL" });
+  const [yearBatchFilter, setYearBatchFilter] =
+    useState<YearBatchFilterValue>(DEFAULT_SCOPE_FILTER);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,20 +123,9 @@ function HodDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
-      const scope = {
-        academic_year_id:
-          yearBatchFilter.academicYearId !== "ALL"
-            ? yearBatchFilter.academicYearId
-            : undefined,
-        batch_id:
-          yearBatchFilter.batchId !== "ALL"
-            ? yearBatchFilter.batchId
-            : undefined,
-      };
-      const sp = new URLSearchParams();
-      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
-      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
-      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
+      const scope = buildScopeApiParams(yearBatchFilter);
+      const filterQs = buildYearBatchQuery(yearBatchFilter);
+      const extraQs = filterQs ? `&${filterQs}` : "";
       const [ov, projs, grps, facultyUsers, coords, revs, mrks, anl] =
         await Promise.all([
           workspaceApi.overview(scope),

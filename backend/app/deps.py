@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Callable
@@ -400,4 +401,42 @@ def user_belongs_to_group(user: User, group: Group) -> bool:
     if group.leader_id == user.id:
         return True
     return any(m.user_id == user.id for m in group.members)
+
+
+def normalize_semester_token(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    text = str(raw).strip().upper()
+    if not text or text == "ALL":
+        return None
+    m = re.search(r"(\d{1,2})", text)
+    return m.group(1).lstrip("0") or "0" if m else text
+
+
+def matches_group_filters(
+    group: Group,
+    *,
+    academic_year_id: uuid.UUID | str | None = None,
+    department_id: uuid.UUID | str | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
+    batch_id: uuid.UUID | str | None = None,
+) -> bool:
+    if academic_year_id and str(academic_year_id).upper() != "ALL":
+        if str(group.academic_year_id or "") != str(academic_year_id):
+            return False
+    if department_id and str(department_id).upper() != "ALL":
+        if str(group.department_id or "") != str(department_id):
+            return False
+    if batch_id and str(batch_id).upper() != "ALL":
+        if str(group.batch_id or "") != str(batch_id):
+            return False
+    sem_target = normalize_semester_token(semester)
+    if sem_target:
+        if normalize_semester_token(group.semester) != sem_target:
+            return False
+    if class_name and class_name.strip().upper() != "ALL":
+        if (group.class_name or "").strip().lower() != class_name.strip().lower():
+            return False
+    return True
 

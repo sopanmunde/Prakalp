@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.deps import _filter_active_role_assignments, get_role_names, get_scoped_department_ids, require_permission, serialize_group, serialize_project, serialize_users_bulk, user_belongs_to_group
+from app.deps import _filter_active_role_assignments, get_role_names, get_scoped_department_ids, matches_group_filters, require_permission, serialize_group, serialize_project, serialize_users_bulk, user_belongs_to_group
 from app.models import Group, GroupMember, GuideAllocation, GuidePreference, Project, ProjectStatus, User, UserRoleAssignment, UserStatus
 from app.schemas import DashboardSummaryResponse, StatusBreakdownItem, TrendPoint
 
@@ -19,6 +19,9 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 @router.get("/summary", response_model=DashboardSummaryResponse)
 def get_dashboard_summary(
     academic_year_id: str | None = None,
+    department_id: str | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: str | None = None,
     current_user: User = Depends(require_permission("dashboard.read")),
     db: Session = Depends(get_db),
@@ -40,10 +43,17 @@ def get_dashboard_summary(
         visible_groups = [g for g in all_groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible_groups = [g for g in all_groups if user_belongs_to_group(current_user, g)]
-    if academic_year_id:
-        visible_groups = [g for g in visible_groups if str(g.academic_year_id or "") == academic_year_id]
-    if batch_id:
-        visible_groups = [g for g in visible_groups if str(g.batch_id or "") == batch_id]
+    visible_groups = [
+        g for g in visible_groups
+        if matches_group_filters(
+            g,
+            academic_year_id=academic_year_id,
+            department_id=department_id,
+            semester=semester,
+            class_name=class_name,
+            batch_id=batch_id,
+        )
+    ]
 
     visible_projects = [p for g in visible_groups for p in g.projects]
     visible_projects.sort(key=lambda item: item.updated_at, reverse=True)
@@ -62,6 +72,8 @@ def get_dashboard_summary(
         all_users = list(db.scalars(select(User).options(selectinload(User.department), selectinload(User.role_assignments).selectinload(UserRoleAssignment.role))).all())
         if scoped_ids is not None:
             all_users = [u for u in all_users if u.department_id in scoped_ids]
+        if department_id and department_id.upper() != "ALL":
+            all_users = [u for u in all_users if str(u.department_id or "") == department_id]
         total_users = len(all_users)
         pending_approvals = sum(1 for u in all_users if u.status == UserStatus.PENDING)
         for u in all_users:

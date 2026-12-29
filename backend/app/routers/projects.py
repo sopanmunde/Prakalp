@@ -20,6 +20,7 @@ from app.deps import (
     get_current_user,
     get_scoped_department_ids,
     get_user_primary_group,
+    matches_group_filters,
     record_audit,
     require_permission,
     serialize_project,
@@ -188,6 +189,9 @@ def list_projects(
     status: str | None = None,
     q: str | None = None,
     academic_year_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: uuid.UUID | None = None,
     limit: int = 50,
     offset: int = 0,
@@ -213,10 +217,18 @@ def list_projects(
         visible = [p for p in projects if p.group and any(a.faculty_id == current_user.id for a in p.group.guide_allocations)]
     else:
         visible = [p for p in projects if p.group and user_belongs_to_group(current_user, p.group)]
-    if academic_year_id is not None:
-        visible = [p for p in visible if p.group and p.group.academic_year_id == academic_year_id]
-    if batch_id is not None:
-        visible = [p for p in visible if p.group and p.group.batch_id == batch_id]
+    if any((academic_year_id, department_id, semester, class_name, batch_id)):
+        visible = [
+            p for p in visible
+            if p.group and matches_group_filters(
+                p.group,
+                academic_year_id=academic_year_id,
+                department_id=department_id,
+                semester=semester,
+                class_name=class_name,
+                batch_id=batch_id,
+            )
+        ]
     if status:
         visible = [p for p in visible if (p.status.value if hasattr(p.status, "value") else str(p.status)) == status]
     if q:

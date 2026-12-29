@@ -244,3 +244,44 @@ def test_c10_year_batch_filters_and_mixed_year_rejected(client: TestClient) -> N
     join_attempt = client.post("/api/v1/groups/join", headers=stu_y2_hdr, json={"join_code": y1_group["join_code"]})
     assert join_attempt.status_code == 409, join_attempt.text
     assert "academic year" in join_attempt.json()["detail"].lower()
+
+
+def test_multi_dimension_dashboard_filters(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+    depts = client.get("/api/v1/admin/departments", headers=admin).json()
+    cse = next(d for d in depts if d["code"] == "CSE")
+    ece = next(d for d in depts if d["code"] == "ECE")
+    y1 = client.get("/api/v1/admin/academic-years", headers=admin).json()[0]
+
+    # Department filter isolates CSE vs ECE
+    cse_groups = client.get(f"/api/v1/groups?department_id={cse['id']}", headers=admin).json()
+    ece_groups = client.get(f"/api/v1/groups?department_id={ece['id']}", headers=admin).json()
+    assert len(cse_groups) >= 1 and all(g["department_id"] == cse["id"] for g in cse_groups)
+    assert len(ece_groups) >= 1 and all(g["department_id"] == ece["id"] for g in ece_groups)
+
+    # Semester normalization: "SEM-8" matches seeded "8", "SEM-3" returns empty
+    sem8 = client.get("/api/v1/groups?semester=SEM-8", headers=admin).json()
+    sem8_num = client.get("/api/v1/groups?semester=8", headers=admin).json()
+    sem3 = client.get("/api/v1/groups?semester=SEM-3", headers=admin).json()
+    assert len(sem8) >= 1 and len(sem8) == len(sem8_num)
+    assert sem3 == []
+
+    # Class filter (case-insensitive)
+    fy_projs = client.get("/api/v1/projects?class_name=final%20year", headers=admin).json()
+    sy_projs = client.get("/api/v1/projects?class_name=Second%20Year", headers=admin).json()
+    assert len(fy_projs) >= 1
+    assert sy_projs == []
+
+    # Combined filters across summary, overview, marks, analytics
+    qs = f"academic_year_id={y1['id']}&department_id={cse['id']}&semester=SEM-8&class_name=Final%20Year"
+    assert client.get(f"/api/v1/dashboard/summary?{qs}", headers=admin).json()["total_groups"] >= 1
+    assert client.get(f"/api/v1/workspace/overview?{qs}", headers=admin).json()["total_projects"] >= 1
+    assert len(client.get(f"/api/v1/workspace/marks?{qs}", headers=admin).json()) >= 1
+    assert client.get(f"/api/v1/workspace/analytics?{qs}", headers=admin).json()["total_projects"] >= 1
+
+    # Mismatched class returns 0 across all endpoints
+    qs_empty = f"academic_year_id={y1['id']}&department_id={cse['id']}&semester=SEM-2&class_name=First%20Year"
+    assert client.get(f"/api/v1/dashboard/summary?{qs_empty}", headers=admin).json()["total_groups"] == 0
+    assert client.get(f"/api/v1/workspace/overview?{qs_empty}", headers=admin).json()["total_projects"] == 0
+    assert client.get(f"/api/v1/workspace/marks?{qs_empty}", headers=admin).json() == []
+    assert client.get(f"/api/v1/workspace/analytics?{qs_empty}", headers=admin).json()["total_projects"] == 0

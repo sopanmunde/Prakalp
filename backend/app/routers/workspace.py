@@ -22,6 +22,7 @@ from app.deps import (
     get_role_names,
     get_scoped_department_ids,
     get_user_primary_group,
+    matches_group_filters,
     record_audit,
     require_permission,
     require_roles,
@@ -252,11 +253,17 @@ def _rubric_out(r: RubricTemplate, dept_names: dict[uuid.UUID, str]) -> RubricTe
 @router.get("/overview", response_model=WorkspaceOverviewOut)
 def workspace_overview(
     academic_year_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("dashboard.read")),
     db: Session = Depends(get_db),
 ) -> WorkspaceOverviewOut:
     filter_year_id = academic_year_id
+    filter_dept_id = department_id
+    filter_semester = semester
+    filter_class_name = class_name
     filter_batch_id = batch_id
     now = _utcnow()
     role_names = get_role_names(db, current_user)
@@ -356,11 +363,18 @@ def workspace_overview(
             return is_assigned or in_dept
         return user_belongs_to_group(current_user, g)
 
-    accessible_groups = [g for g in all_groups if _can_access_cached(g)]
-    if filter_year_id is not None:
-        accessible_groups = [g for g in accessible_groups if g.academic_year_id == filter_year_id]
-    if filter_batch_id is not None:
-        accessible_groups = [g for g in accessible_groups if g.batch_id == filter_batch_id]
+    accessible_groups = [
+        g for g in all_groups
+        if _can_access_cached(g)
+        and matches_group_filters(
+            g,
+            academic_year_id=filter_year_id,
+            department_id=filter_dept_id,
+            semester=filter_semester,
+            class_name=filter_class_name,
+            batch_id=filter_batch_id,
+        )
+    ]
     accessible_group_ids = {g.id for g in accessible_groups}
     accessible_projects = [p for p in all_projects if p.group and p.group.id in accessible_group_ids]
     accessible_project_ids = {p.id for p in accessible_projects}
@@ -1306,15 +1320,26 @@ def delete_rubric(
 @router.get("/marks", response_model=list[ProjectMarksOut])
 def list_marks(
     academic_year_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("marks.read")),
     db: Session = Depends(get_db),
 ) -> list[ProjectMarksOut]:
     projects = _load_accessible_projects(db, current_user)
-    if academic_year_id is not None:
-        projects = [p for p in projects if p.group and p.group.academic_year_id == academic_year_id]
-    if batch_id is not None:
-        projects = [p for p in projects if p.group and p.group.batch_id == batch_id]
+    if any((academic_year_id, department_id, semester, class_name, batch_id)):
+        projects = [
+            p for p in projects
+            if p.group and matches_group_filters(
+                p.group,
+                academic_year_id=academic_year_id,
+                department_id=department_id,
+                semester=semester,
+                class_name=class_name,
+                batch_id=batch_id,
+            )
+        ]
     proj_ids = [p.id for p in projects]
     names = _user_names_map(db)
     dept_names = {d.id: f"{d.name} ({d.code})" for d in db.scalars(select(Department)).all()}
@@ -1864,16 +1889,35 @@ def mark_all_notifications_read(
 @router.get("/analytics", response_model=AnalyticsOut)
 def get_analytics(
     academic_year_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    semester: str | None = None,
+    class_name: str | None = None,
     batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("reports.read")),
     db: Session = Depends(get_db),
 ) -> AnalyticsOut:
-    overview = workspace_overview(academic_year_id=academic_year_id, batch_id=batch_id, current_user=current_user, db=db)
+    overview = workspace_overview(
+        academic_year_id=academic_year_id,
+        department_id=department_id,
+        semester=semester,
+        class_name=class_name,
+        batch_id=batch_id,
+        current_user=current_user,
+        db=db,
+    )
     projects = _load_accessible_projects(db, current_user)
-    if academic_year_id is not None:
-        projects = [p for p in projects if p.group and p.group.academic_year_id == academic_year_id]
-    if batch_id is not None:
-        projects = [p for p in projects if p.group and p.group.batch_id == batch_id]
+    if any((academic_year_id, department_id, semester, class_name, batch_id)):
+        projects = [
+            p for p in projects
+            if p.group and matches_group_filters(
+                p.group,
+                academic_year_id=academic_year_id,
+                department_id=department_id,
+                semester=semester,
+                class_name=class_name,
+                batch_id=batch_id,
+            )
+        ]
     proj_ids = [p.id for p in projects]
     dept_names = {d.id: f"{d.name} ({d.code})" for d in db.scalars(select(Department)).all()}
     results = {r.project_id: r for r in db.scalars(select(Result).where(Result.project_id.in_(proj_ids or [uuid.UUID(int=0)]))).all()}
