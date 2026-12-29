@@ -171,7 +171,7 @@ const PROJECT_TRACKS: ProjectTrack[] = [
     highlights: [
       "Circuit schematic & MATLAB/Simulink validation PDFs",
       "Joint Electrical + Mechanical EV powertrain capstones",
-      "Lab review attendance & rubric marks governance",
+      "Lab review schedules & rubric marks governance",
     ],
     projects: [
       { name: "Bidirectional V2G EV Fast-Charging Inverter", domain: "Power Electronics", team: "4 Members · EE + EEE" },
@@ -199,8 +199,8 @@ const DEPT_WORKFLOW_STEPS = [
   },
   {
     icon: ShieldCheck,
-    title: "Faculty Review, Attendance & HOD Approval",
-    desc: "Enforces Faculty Guide recommendation before HOD final approval, tracks per-student Present/Absent attendance, and gates student marks visibility.",
+    title: "Mentor Review & HOD Approval",
+    desc: "Enforces Mentor recommendation before HOD final approval, keeps assignment history transparent, and publishes marks directly through HOD.",
   },
 ];
 
@@ -296,7 +296,7 @@ export function BaukitLanding() {
             </h1>
 
             <p className="mx-auto mt-4 min-h-[5.5rem] max-w-2xl text-sm leading-relaxed text-[var(--flow-text-secondary)] sm:mt-5 sm:min-h-[4rem] sm:text-base lg:text-lg">
-              <TypingAnimation text="One centralized CPMS for cross-department team registration, 3-proposal PDF review, equal-workload guide allocation, HOD approvals, attendance, and rubric marks." />
+              <TypingAnimation text="One centralized CPMS for cross-department team registration, 3-proposal PDF review, equal-workload guide allocation, HOD approvals, and rubric marks." />
             </p>
 
             <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">

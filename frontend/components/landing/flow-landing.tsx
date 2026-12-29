@@ -89,13 +89,12 @@ const ROLE_CARDS = [
   },
   {
     key: "faculty",
-    title: "Faculty Guide",
+    title: "Mentor",
     badge: "Review & Evaluation",
     summary:
-      "Access assigned project groups, review abstracts and PDFs, record student attendance, and submit rubric-based marks.",
+      "Access assigned project groups, review abstracts and PDFs, confirm mentorship assignments, and submit rubric-based marks.",
     bullets: [
-      "Recommend projects or request changes with feedback",
-      "Per-student Present/Absent attendance per review round",
+      "Accept or decline assignments and recommend proposals",
       "Meeting logs and milestone progress verification",
     ],
     href: "/dashboard/mentor",
@@ -180,7 +179,7 @@ export function FlowLanding() {
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
               One centralized CPMS for student group registration, 3-proposal PDF review,
-              equal-workload guide allocation, HOD approvals, attendance, and rubric evaluation.
+              equal-workload guide allocation, HOD approvals, and rubric evaluation.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="lg">
@@ -370,16 +369,16 @@ export function FlowLanding() {
                 <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <BookOpenCheck className="size-5" />
                 </div>
-                <CardTitle className="text-lg">Reviews, Attendance & Marks</CardTitle>
+                <CardTitle className="text-lg">Reviews & Marks</CardTitle>
                 <CardDescription>
-                  Schedule review rounds, mark individual student attendance, grade via rubric criteria, and publish marks via Admin + HOD control.
+                  Schedule review rounds, grade via rubric criteria, and publish marks directly through HOD approval.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant="outline">Review Rounds</Badge>
-                  <Badge variant="outline">Attendance</Badge>
                   <Badge variant="outline">Rubrics</Badge>
+                  <Badge variant="outline">HOD Publish</Badge>
                 </div>
               </CardContent>
             </Card>
