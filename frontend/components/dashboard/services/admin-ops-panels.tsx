@@ -93,7 +93,7 @@ const ALL_ROLES: UserRole[] = [
   "PRINCIPAL",
   "HOD",
   "COORDINATOR",
-  "FACULTY",
+  "MENTOR",
   "STUDENT",
 ];
 
@@ -126,15 +126,27 @@ export function AdminUsersDirectoryPanel({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("Password123!");
-  const [role, setRole] = useState<UserRole>("FACULTY");
+  const [role, setRole] = useState<UserRole>("HOD");
   const [deptId, setDeptId] = useState<string>("NONE");
+
+  const ASSIGNABLE_ROLES: UserRole[] = ["PRINCIPAL", "HOD"];
+  const activePrincipal = useMemo(
+    () =>
+      users.find(
+        (u) => u.status === "ACTIVE" && u.roles.includes("PRINCIPAL")
+      ) ?? null,
+    [users]
+  );
 
   const filtered = useMemo(() => {
     const base = users.filter((u) => {
       if (roleFilter !== "ALL" && !u.roles.includes(roleFilter as UserRole))
         return false;
-      if (deptFilter !== "ALL" && (u.department_id ?? "NONE") !== deptFilter)
+      if (deptFilter === "NONE") {
+        if (u.department_id) return false;
+      } else if (deptFilter !== "ALL" && (u.department_id ?? "NONE") !== deptFilter) {
         return false;
+      }
       return true;
     });
     return compact ? base.slice(0, 6) : base;
@@ -142,7 +154,12 @@ export function AdminUsersDirectoryPanel({
 
   async function handleUpdateUser(
     userId: string,
-    patch: { status?: AccountStatus; primary_role?: UserRole; roles?: UserRole[] }
+    patch: {
+      status?: AccountStatus;
+      role?: UserRole;
+      department_id?: string | null;
+      is_primary?: boolean;
+    }
   ) {
     setBusyId(userId);
     try {
@@ -246,11 +263,11 @@ export function AdminUsersDirectoryPanel({
         return canMutate ? (
           <Select
             value={primary}
-            disabled={busyId === u.id}
+            disabled={busyId === u.id || primary === "ADMIN"}
             onValueChange={(nextRole) =>
               handleUpdateUser(u.id, {
-                primary_role: nextRole as UserRole,
-                roles: [nextRole as UserRole],
+                role: nextRole as UserRole,
+                is_primary: true,
               })
             }
           >
@@ -258,11 +275,20 @@ export function AdminUsersDirectoryPanel({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ALL_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {ROLE_LABELS[r]}
+              {!ASSIGNABLE_ROLES.includes(primary) && (
+                <SelectItem value={primary} disabled>
+                  {ROLE_LABELS[primary]}
                 </SelectItem>
-              ))}
+              )}
+              <SelectItem
+                value="PRINCIPAL"
+                disabled={Boolean(activePrincipal && activePrincipal.id !== u.id)}
+              >
+                {activePrincipal && activePrincipal.id !== u.id
+                  ? "Principal (Assigned)"
+                  : "Principal"}
+              </SelectItem>
+              <SelectItem value="HOD">HOD</SelectItem>
             </SelectContent>
           </Select>
         ) : (
@@ -275,11 +301,45 @@ export function AdminUsersDirectoryPanel({
     {
       accessorKey: "department_name",
       header: "Department",
-      cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground">
-          {row.original.department_name ?? "Institution"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const u = row.original;
+        const isFacultyLike = u.roles.some((r) =>
+          ["MENTOR", "HOD", "COORDINATOR"].includes(r)
+        );
+        if (canMutate && isFacultyLike) {
+          return (
+            <Select
+              value={u.department_id ?? "UNASSIGNED"}
+              disabled={busyId === u.id}
+              onValueChange={(nextDept) => {
+                if (nextDept === "UNASSIGNED") return;
+                void handleUpdateUser(u.id, { department_id: nextDept });
+              }}
+            >
+              <SelectTrigger className="h-7 w-44 text-xs">
+                <SelectValue placeholder="Assign department" />
+              </SelectTrigger>
+              <SelectContent>
+                {!u.department_id && (
+                  <SelectItem value="UNASSIGNED" disabled>
+                    Assign department...
+                  </SelectItem>
+                )}
+                {departments.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.code} — {d.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          );
+        }
+        return (
+          <span className="text-xs text-muted-foreground">
+            {u.department_name ?? "Institution"}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "status",
@@ -295,23 +355,6 @@ export function AdminUsersDirectoryPanel({
               const u = row.original;
               const isSuspended =
                 u.status === "SUSPENDED" || u.status === "REJECTED";
-              if (u.status === "PENDING") {
-                return (
-                  <div className="text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs"
-                      disabled={busyId === u.id}
-                      onClick={() =>
-                        handleUpdateUser(u.id, { status: "ACTIVE" })
-                      }
-                    >
-                      Approve
-                    </Button>
-                  </div>
-                );
-              }
               return (
                 <div className="text-right">
                   <Button
@@ -373,6 +416,7 @@ export function AdminUsersDirectoryPanel({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All departments</SelectItem>
+                <SelectItem value="NONE">Unassigned Dept</SelectItem>
                 {departments.map((d) => (
                   <SelectItem key={d.id} value={d.id}>
                     {d.code} — {d.name}
@@ -393,7 +437,7 @@ export function AdminUsersDirectoryPanel({
                   <DialogHeader>
                     <DialogTitle>Create User Account</DialogTitle>
                     <DialogDescription>
-                      Assign role, department, and initial password.
+                      Admin can assign Principal or HOD roles. Upload Students &amp; Mentors via Bulk Import; HOD appoints Coordinators.
                     </DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleCreateUser}>
@@ -428,11 +472,15 @@ export function AdminUsersDirectoryPanel({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {ALL_ROLES.map((r) => (
-                                <SelectItem key={r} value={r}>
-                                  {ROLE_LABELS[r]}
-                                </SelectItem>
-                              ))}
+                              <SelectItem
+                                value="PRINCIPAL"
+                                disabled={Boolean(activePrincipal)}
+                              >
+                                {activePrincipal
+                                  ? `Principal (Assigned: ${activePrincipal.full_name})`
+                                  : "Principal"}
+                              </SelectItem>
+                              <SelectItem value="HOD">HOD</SelectItem>
                             </SelectContent>
                           </Select>
                         </Field>
@@ -512,7 +560,7 @@ interface ParsedCsvRow {
   roll_number: string;
 }
 
-const VALID_IMPORT_ROLES = new Set(["STUDENT", "FACULTY", "COORDINATOR", "HOD"]);
+const VALID_IMPORT_ROLES = new Set(["STUDENT", "MENTOR", "COORDINATOR", "HOD"]);
 
 function validateCsvRow(row: ParsedCsvRow): string | null {
   if (!row.email.includes("@")) return "Invalid email";
@@ -531,7 +579,7 @@ export function BulkImportPanel({
   onRefresh: () => void | Promise<void>;
 }) {
   const [rawCsv, setRawCsv] = useState(
-    "email,full_name,password,role,status,roll_number\nnew.faculty@prakalp.edu,Dr. Priya Nair,Password123!,FACULTY,ACTIVE,\nnew.student@prakalp.edu,Rohan Deshpande,Password123!,STUDENT,ACTIVE,CSE-2026-101"
+    "email,full_name,password,role,status,roll_number\nnew.mentor@prakalp.edu,Dr. Priya Nair,Password123!,MENTOR,ACTIVE,\nnew.student@prakalp.edu,Rohan Deshpande,Password123!,STUDENT,ACTIVE,CSE-2026-101"
   );
   const [rows, setRows] = useState<ParsedCsvRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -708,7 +756,7 @@ export function BulkImportPanel({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {["STUDENT", "FACULTY", "COORDINATOR", "HOD"].map(
+                          {["STUDENT", "MENTOR", "COORDINATOR", "HOD"].map(
                             (r) => (
                               <SelectItem key={r} value={r}>
                                 {r}

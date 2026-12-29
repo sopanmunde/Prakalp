@@ -152,7 +152,7 @@ def test_bulk_import_mixed_autosort_error_fix_duplicate_delete_directory_and_his
     mixed_csv = (
         "role,full_name,email,roll_number,erp_id,department,class_name,semester,section,phone,designation,max_groups\n"
         "STUDENT,Zara Khan,zara.aids@prakalp.edu,AIDS-2026-01,ERP-A1,AIDS,Third Year,sem 6,div b,9000000001,,\n"
-        "FACULTY,Dr. Kabir Rao,kabir.fac@prakalp.edu,,FAC-901,AIDS,,,,9000000002,Professor,5\n"
+        "MENTOR,Dr. Kabir Rao,kabir.fac@prakalp.edu,,FAC-901,AIDS,,,,9000000002,Professor,5\n"
         "STUDENT,Aarav Patil,dup.aarav.mix@prakalp.edu,CSE-2026-991,ERP-D1,CSE,Final Year,8,a,9000000003,,\n"
         "STUDENT,Riya Deshmukh, riya.fix@prakalp.edu ,,ERP-F1,CSE,Final Year,8,A,9000000004,,\n"
     ).encode("utf-8")
@@ -225,7 +225,7 @@ def test_bulk_import_mixed_autosort_error_fix_duplicate_delete_directory_and_his
     kabir = next(u for u in aids_users if u["email"] == "kabir.fac@prakalp.edu")
     assert zara["semester"] == "SEM-6"
     assert zara["section"] == "B"
-    assert kabir["role"] == "FACULTY"
+    assert kabir["role"] == "MENTOR"
 
     # Student cannot delete users
     assert client.delete(f"/api/v1/admin/users/{zara['id']}", headers=stu).status_code == 403
@@ -405,7 +405,7 @@ def test_scoped_dept_class_upload_and_single_user_insert(client: TestClient) -> 
         "/api/v1/admin/directory",
         headers=admin,
         json={
-            "role": "FACULTY",
+            "role": "MENTOR",
             "full_name": "Dr. Amit Sawant",
             "email": "amit.single@prakalp.edu",
             "department": "ECE",
@@ -415,5 +415,201 @@ def test_scoped_dept_class_upload_and_single_user_insert(client: TestClient) -> 
         },
     )
     assert new_fac.status_code == 201, new_fac.text
-    assert new_fac.json()["role"] == "FACULTY"
+    assert new_fac.json()["role"] == "MENTOR"
     assert new_fac.json()["max_groups"] == 5
+
+
+def test_imported_faculty_and_students_appear_in_preferences_and_allocations(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+
+    # 1. Import 3 mentors in CSE (including one with HOD role — must STILL receive MENTOR role!)
+    fac_csv = (
+        "role,full_name,email,department,erp_id,designation,max_groups\n"
+        "MENTOR,Dr. Sync Alpha,sync.alpha@prakalp.edu,CSE,FAC-S1,Associate Professor,4\n"
+        "HOD,Dr. Sync Beta,sync.beta@prakalp.edu,CSE,FAC-S2,Professor & HOD,3\n"
+        "MENTOR,Prof. Sync Gamma,sync.gamma@prakalp.edu,,FAC-S3,Assistant Professor,5\n"
+    ).encode("utf-8")
+    pf = client.post(
+        "/api/v1/admin/imports/preview",
+        headers=admin,
+        data={"import_type": "MENTOR"},
+        files={"file": ("fac_sync.csv", fac_csv, "text/csv")},
+    )
+    assert pf.status_code == 201, pf.text
+    cf = client.post(f"/api/v1/admin/imports/batches/{pf.json()['id']}/confirm", headers=admin)
+    assert cf.status_code == 200, cf.text
+    assert cf.json()["inserted_rows"] == 3
+
+    # 2. Import 2 students in CSE
+    stu_csv = (
+        "full_name,email,roll_number,department,class_name,semester,section\n"
+        "Sync Student One,sync.s1@prakalp.edu,CSE-2026-S1,CSE,Final Year,8,A\n"
+        "Sync Student Two,sync.s2@prakalp.edu,CSE-2026-S2,CSE,Final Year,8,A\n"
+    ).encode("utf-8")
+    ps = client.post(
+        "/api/v1/admin/imports/preview",
+        headers=admin,
+        data={"import_type": "STUDENT"},
+        files={"file": ("stu_sync.csv", stu_csv, "text/csv")},
+    )
+    assert ps.status_code == 201, ps.text
+    cs = client.post(f"/api/v1/admin/imports/batches/{ps.json()['id']}/confirm", headers=admin)
+    assert cs.status_code == 200, cs.text
+    assert cs.json()["inserted_rows"] == 2
+
+    # 3. Coordinator sees all 3 imported faculty (including HOD & dept-less faculty!) in guide list
+    coord = login_as(client, "coordinator.cse@prakalp.edu")
+    guides = client.get("/api/v1/groups/faculty-guides", headers=coord)
+    assert guides.status_code == 200, guides.text
+    guide_emails = {g["email"]: g for g in guides.json()}
+    assert "sync.alpha@prakalp.edu" in guide_emails
+    assert "sync.beta@prakalp.edu" in guide_emails
+    assert "sync.gamma@prakalp.edu" in guide_emails
+    assert guide_emails["sync.beta@prakalp.edu"]["max_groups"] == 3
+
+    # 4. Imported students appear in eligible-students and unassigned-students
+    eligible = client.get("/api/v1/groups/eligible-students?q=sync.s", headers=coord)
+    assert eligible.status_code == 200, eligible.text
+    elig_emails = {s["email"] for s in eligible.json()}
+    assert "sync.s1@prakalp.edu" in elig_emails
+    assert "sync.s2@prakalp.edu" in elig_emails
+
+    # 5. Coordinator creates a group & saves all 3 imported faculty as Guide Preferences
+    depts = client.get("/api/v1/admin/departments", headers=admin).json()
+    cse_id = next(d["id"] for d in depts if d["code"] == "CSE")
+    grp = client.post("/api/v1/groups", headers=coord, json={"name": "Sync Squad", "department_id": cse_id})
+    assert grp.status_code == 201, grp.text
+    gid = grp.json()["id"]
+
+    pref_ids = [
+        guide_emails["sync.alpha@prakalp.edu"]["id"],
+        guide_emails["sync.beta@prakalp.edu"]["id"],
+        guide_emails["sync.gamma@prakalp.edu"]["id"],
+    ]
+    prefs = client.put(f"/api/v1/groups/{gid}/guide-preferences", headers=coord, json={"faculty_ids": pref_ids})
+    assert prefs.status_code == 200, prefs.text
+    assert len(prefs.json()["guide_preferences"]) == 3
+
+    # 6. Coordinator sees auto-assign suggestion and allocates imported faculty as primary guide
+    sugg = client.post("/api/v1/groups/auto-assign-suggest", headers=coord, json={"group_ids": [gid]})
+    assert sugg.status_code == 200, sugg.text
+    assert len(sugg.json()) == 1
+    assert sugg.json()[0]["suggested_faculty_id"] is not None
+
+    alloc = client.post(
+        f"/api/v1/groups/{gid}/guide",
+        headers=coord,
+        json={"faculty_id": pref_ids[0], "is_primary": True},
+    )
+    assert alloc.status_code == 200, alloc.text
+    assert any(a["faculty_id"] == pref_ids[0] for a in alloc.json()["guide_allocations"])
+
+    # 7. Editing faculty department syncs UserRoleAssignment.department_id -> appears in ECE!
+    alpha_id = guide_emails["sync.alpha@prakalp.edu"]["id"]
+    upd_dept = client.patch(
+        f"/api/v1/admin/directory/{alpha_id}",
+        headers=admin,
+        json={"department": "ECE"},
+    )
+    assert upd_dept.status_code == 200, upd_dept.text
+    ece_id = next(d["id"] for d in client.get("/api/v1/admin/departments", headers=admin).json() if d["code"] == "ECE")
+    ece_guides = client.get(f"/api/v1/groups/faculty-guides?department_id={ece_id}", headers=admin).json()
+    assert any(g["id"] == alpha_id for g in ece_guides)
+
+
+def test_role_governance_deptless_faculty_admin_hod_coordinator(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
+    coord = login_as(client, "coordinator.cse@prakalp.edu")
+
+    # 1. Upload faculty WITHOUT department column
+    fac_csv = (
+        "full_name,email,erp_id,designation,phone,max_groups\n"
+        "Dr. Unassigned Gov,gov.fac@prakalp.edu,FAC-GOV1,Assistant Professor,9800000001,4\n"
+    ).encode("utf-8")
+    prev = client.post(
+        "/api/v1/admin/imports/preview",
+        headers=admin,
+        data={"import_type": "MENTOR"},
+        files={"file": ("faculty_no_dept.csv", fac_csv, "text/csv")},
+    )
+    assert prev.status_code == 201, prev.text
+    conf = client.post(f"/api/v1/admin/imports/batches/{prev.json()['id']}/confirm", headers=admin)
+    assert conf.status_code == 200 and conf.json()["inserted_rows"] == 1
+
+    # Admin assigns department, designation & max_groups post-upload
+    fac_row = next(
+        u for u in client.get("/api/v1/admin/directory?role=MENTOR", headers=admin).json()
+        if u["email"] == "gov.fac@prakalp.edu"
+    )
+    assert fac_row["department_code"] is None
+    upd = client.patch(
+        f"/api/v1/admin/directory/{fac_row['id']}",
+        headers=admin,
+        json={"department": "CSE", "designation": "Associate Professor", "max_groups": 6},
+    )
+    assert upd.status_code == 200, upd.text
+    assert upd.json()["department_code"] == "CSE"
+    assert upd.json()["max_groups"] == 6
+
+    # 2. Admin can ONLY assign PRINCIPAL or HOD via PATCH /admin/users/{id}
+    assert client.patch(f"/api/v1/admin/users/{fac_row['id']}", headers=admin, json={"role": "COORDINATOR"}).status_code == 403
+    assert client.patch(f"/api/v1/admin/users/{fac_row['id']}", headers=admin, json={"role": "ADMIN"}).status_code == 403
+    assert client.patch(f"/api/v1/admin/users/{fac_row['id']}", headers=admin, json={"role": "STUDENT"}).status_code == 403
+
+    # Admin promotes mentor to HOD -> retains MENTOR role too!
+    promote_hod = client.patch(
+        f"/api/v1/admin/users/{fac_row['id']}",
+        headers=admin,
+        json={"role": "HOD", "is_primary": True},
+    )
+    assert promote_hod.status_code == 200, promote_hod.text
+    assert "HOD" in promote_hod.json()["roles"]
+    assert "MENTOR" in promote_hod.json()["roles"]
+
+    # Only one active Principal allowed at a time -> 409 while seeded Principal is active
+    assert client.patch(
+        f"/api/v1/admin/users/{fac_row['id']}",
+        headers=admin,
+        json={"role": "PRINCIPAL", "is_primary": True},
+    ).status_code == 409
+
+    # Disable current Principal, then promoting the new Principal succeeds
+    existing_prin = next(
+        u for u in client.get("/api/v1/admin/users", headers=admin).json()
+        if "PRINCIPAL" in u["roles"] and u["status"] == "ACTIVE"
+    )
+    assert client.patch(f"/api/v1/admin/users/{existing_prin['id']}", headers=admin, json={"status": "SUSPENDED"}).status_code == 200
+    promote_prin = client.patch(
+        f"/api/v1/admin/users/{fac_row['id']}",
+        headers=admin,
+        json={"role": "PRINCIPAL", "is_primary": True},
+    )
+    assert promote_prin.status_code == 200, promote_prin.text
+    assert "PRINCIPAL" in promote_prin.json()["roles"]
+
+    # 3. ONLY HOD can assign Coordinators (Admin gets 403!)
+    batches = client.get("/api/v1/workspace/coordinators", headers=hod).json()
+    assert len(batches) >= 1
+    b = batches[0]
+    fac_opt = next(f for f in b["eligible_faculty"] if "faculty@" in f["email"])
+    assert client.post(
+        "/api/v1/workspace/coordinators/assign",
+        headers=admin,
+        json={"batch_id": b["batch_id"], "coordinator_id": fac_opt["id"]},
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/workspace/coordinators/assign",
+        headers=hod,
+        json={"batch_id": b["batch_id"], "coordinator_id": fac_opt["id"]},
+    ).status_code == 200
+
+    # 4. ONLY Coordinator can assign Faculty to Student Groups (Admin & HOD get 403!)
+    depts = client.get("/api/v1/admin/departments", headers=admin).json()
+    cse_id = next(d["id"] for d in depts if d["code"] == "CSE")
+    grp = client.post("/api/v1/groups", headers=coord, json={"name": "Gov Squad", "department_id": cse_id})
+    assert grp.status_code == 201, grp.text
+    gid = grp.json()["id"]
+    assert client.post(f"/api/v1/groups/{gid}/guide", headers=admin, json={"faculty_id": fac_opt["id"], "is_primary": True}).status_code == 403
+    assert client.post(f"/api/v1/groups/{gid}/guide", headers=hod, json={"faculty_id": fac_opt["id"], "is_primary": True}).status_code == 403
+    assert client.post(f"/api/v1/groups/{gid}/guide", headers=coord, json={"faculty_id": fac_opt["id"], "is_primary": True}).status_code == 200

@@ -36,7 +36,7 @@ export default function WaitingApprovalPage() {
                 <strong>Students</strong> unmatched in the ERP roster are reviewed by the <strong>Admin / Coordinator</strong>.
               </li>
               <li>
-                <strong>Faculty &amp; Coordinators</strong> are approved by their department <strong>HOD</strong>.
+                <strong>Mentors &amp; Coordinators</strong> are approved by their department <strong>HOD</strong>.
               </li>
               <li>
                 <strong>HOD &amp; Principal</strong> accounts are approved by the <strong>Admin</strong>.

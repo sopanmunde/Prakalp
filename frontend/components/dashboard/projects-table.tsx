@@ -81,7 +81,7 @@ export function ProjectsTable({
 
   const canSubmit = hasAnyRole(roles, ["STUDENT"]);
   const isHod = hasAnyRole(roles, ["HOD"]);
-  const isFaculty = hasAnyRole(roles, ["FACULTY"]);
+  const isFaculty = hasAnyRole(roles, ["MENTOR"]);
   const isPrincipal = hasAnyRole(roles, ["PRINCIPAL"]);
 
   function getReviewOptions(project: ProjectDto): ReviewOption[] {

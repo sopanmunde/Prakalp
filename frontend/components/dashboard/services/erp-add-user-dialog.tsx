@@ -38,14 +38,14 @@ import {
 
 interface ErpAddUserDialogProps {
   open: boolean;
-  initialRole?: "STUDENT" | "FACULTY";
+  initialRole?: "STUDENT" | "MENTOR";
   departments?: DepartmentDto[];
   batches?: BatchDto[];
   onOpenChange: (open: boolean) => void;
   onCreated?: (user: DirectoryUserDto) => void | Promise<void>;
 }
 
-const EMPTY_FORM = (role: "STUDENT" | "FACULTY"): DirectoryUserCreatePayload => ({
+const EMPTY_FORM = (role: "STUDENT" | "MENTOR"): DirectoryUserCreatePayload => ({
   role,
   full_name: "",
   email: "",
@@ -56,8 +56,8 @@ const EMPTY_FORM = (role: "STUDENT" | "FACULTY"): DirectoryUserCreatePayload => 
   section: role === "STUDENT" ? "" : undefined,
   roll_number: role === "STUDENT" ? "" : undefined,
   erp_id: "",
-  designation: role === "FACULTY" ? "Assistant Professor" : undefined,
-  max_groups: role === "FACULTY" ? 4 : undefined,
+  designation: role === "MENTOR" ? "Assistant Professor" : undefined,
+  max_groups: role === "MENTOR" ? 4 : undefined,
   admission_status: role === "STUDENT" ? "REGULAR" : undefined,
 });
 
@@ -89,7 +89,7 @@ export function ErpAddUserDialog({
     try {
       const created = await cpmsApi.createDirectoryUser(form);
       toast.success(
-        `Added ${form.role === "STUDENT" ? "student" : "faculty"} "${created.full_name}" to database.`
+        `Added ${form.role === "STUDENT" ? "student" : "mentor"} "${created.full_name}" to database.`
       );
       onOpenChange(false);
       await onCreated?.(created);
@@ -105,7 +105,7 @@ export function ErpAddUserDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-base">
-            Add Single {form.role === "STUDENT" ? "Student" : "Faculty"} Record
+            Add Single {form.role === "STUDENT" ? "Student" : "Mentor"} Record
           </DialogTitle>
           <DialogDescription className="text-xs">
             Insert a single record directly into the database. Missing department, class, or section entries are created automatically.
@@ -118,14 +118,14 @@ export function ErpAddUserDialog({
               <FieldLabel className="text-xs">Record Type</FieldLabel>
               <Select
                 value={form.role}
-                onValueChange={(v) => setForm(EMPTY_FORM(v as "STUDENT" | "FACULTY"))}
+                onValueChange={(v) => setForm(EMPTY_FORM(v as "STUDENT" | "MENTOR"))}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="STUDENT">Student</SelectItem>
-                  <SelectItem value="FACULTY">Faculty</SelectItem>
+                  <SelectItem value="MENTOR">Mentor</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -208,7 +208,7 @@ export function ErpAddUserDialog({
             ) : (
               <>
                 <Field>
-                  <FieldLabel className="text-xs">Faculty / ERP ID</FieldLabel>
+                  <FieldLabel className="text-xs">Mentor / ERP ID</FieldLabel>
                   <Input
                     value={form.erp_id ?? ""}
                     onChange={(e) => setForm((f) => ({ ...f, erp_id: e.target.value }))}
@@ -253,7 +253,7 @@ export function ErpAddUserDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Inserting..." : `Insert ${form.role === "STUDENT" ? "Student" : "Faculty"}`}
+              {saving ? "Inserting..." : `Insert ${form.role === "STUDENT" ? "Student" : "Mentor"}`}
             </Button>
           </DialogFooter>
         </form>

@@ -3,12 +3,10 @@
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, ShieldAlert, UserPlus, Users, X } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
@@ -33,7 +31,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemGroup,
   ItemSeparator,
   ItemTitle,
@@ -88,7 +85,7 @@ export function AdminUsersPanel({
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<UserRole>("FACULTY");
+  const [newRole, setNewRole] = useState<UserRole>("HOD");
   const [newDepartmentId, setNewDepartmentId] = useState("");
   const [departments, setDepartments] = useState<DepartmentDto[]>([]);
   const [years, setYears] = useState<AcademicYearDto[]>([]);
@@ -101,8 +98,11 @@ export function AdminUsersPanel({
   const [batchYearId, setBatchYearId] = useState("");
   const [importing, setImporting] = useState(false);
 
-  const pendingUsers = useMemo(
-    () => users.filter((u) => u.status === "PENDING"),
+  const activePrincipal = useMemo(
+    () =>
+      users.find(
+        (u) => u.status === "ACTIVE" && u.roles.includes("PRINCIPAL")
+      ) ?? null,
     [users]
   );
 
@@ -285,12 +285,20 @@ export function AdminUsersPanel({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ADMIN">Admin</SelectItem>
-              <SelectItem value="PRINCIPAL">Principal</SelectItem>
+              {primary !== "PRINCIPAL" && primary !== "HOD" && (
+                <SelectItem value={primary} disabled>
+                  {ROLE_LABELS[primary]}
+                </SelectItem>
+              )}
+              <SelectItem
+                value="PRINCIPAL"
+                disabled={Boolean(activePrincipal && activePrincipal.id !== user.id)}
+              >
+                {activePrincipal && activePrincipal.id !== user.id
+                  ? "Principal (Assigned)"
+                  : "Principal"}
+              </SelectItem>
               <SelectItem value="HOD">HOD</SelectItem>
-              <SelectItem value="COORDINATOR">Coordinator</SelectItem>
-              <SelectItem value="FACULTY">Faculty / Mentor</SelectItem>
-              <SelectItem value="STUDENT">Student</SelectItem>
             </SelectContent>
           </Select>
         ) : (
@@ -354,79 +362,13 @@ export function AdminUsersPanel({
 
   return (
     <div className="space-y-6">
-      {pendingUsers.length > 0 && (
-        <Alert className="border-amber-500/40 bg-amber-500/10">
-          <ShieldAlert className="size-4 text-amber-600" />
-          <AlertTitle>
-            {pendingUsers.length} Pending Role Approval Request
-            {pendingUsers.length > 1 ? "s" : ""}
-          </AlertTitle>
-          <AlertDescription className="mt-2">
-            <ItemGroup>
-              {pendingUsers.map((pending, idx) => (
-                <React.Fragment key={pending.id}>
-                  <Item size="sm">
-                    <ItemContent>
-                      <ItemTitle className="text-sm">
-                        <span>{pending.full_name}</span>
-                        <Badge variant="outline">
-                          Requested:{" "}
-                          {
-                            ROLE_LABELS[
-                              (pending.primary_role ??
-                                pending.roles?.[0] ??
-                                "STUDENT") as UserRole
-                            ]
-                          }
-                        </Badge>
-                      </ItemTitle>
-                      <ItemDescription className="text-xs">
-                        {pending.email}
-                      </ItemDescription>
-                    </ItemContent>
-                    {canMutate && (
-                      <ItemActions>
-                        <ButtonGroup>
-                          <Button
-                            size="sm"
-                            disabled={busyUserId === pending.id}
-                            onClick={() =>
-                              updateUser(pending.id, { status: "ACTIVE" })
-                            }
-                          >
-                            <Check className="mr-1 size-3.5" />
-                            Approve
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={busyUserId === pending.id}
-                            onClick={() =>
-                              updateUser(pending.id, { status: "REJECTED" })
-                            }
-                          >
-                            <X className="mr-1 size-3.5" />
-                            Reject
-                          </Button>
-                        </ButtonGroup>
-                      </ItemActions>
-                    )}
-                  </Item>
-                  {idx < pendingUsers.length - 1 && <ItemSeparator />}
-                </React.Fragment>
-              ))}
-            </ItemGroup>
-          </AlertDescription>
-        </Alert>
-      )}
-
       <Card className="shadow-xs">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
             User &amp; RBAC Directory
           </CardTitle>
           <CardDescription>
-            Govern Admin, Principal, HOD, Coordinator, Faculty/Mentor, and
+            Govern Admin, Principal, HOD, Coordinator, Mentor, and
             Student access levels
           </CardDescription>
         </CardHeader>
@@ -453,7 +395,7 @@ export function AdminUsersPanel({
                     <SelectItem value="PRINCIPAL">Principal</SelectItem>
                     <SelectItem value="HOD">HOD</SelectItem>
                     <SelectItem value="COORDINATOR">Coordinator</SelectItem>
-                    <SelectItem value="FACULTY">Faculty / Mentor</SelectItem>
+                    <SelectItem value="MENTOR">Mentor</SelectItem>
                     <SelectItem value="STUDENT">Student</SelectItem>
                   </SelectContent>
                 </Select>
@@ -470,7 +412,7 @@ export function AdminUsersPanel({
                       <DialogHeader>
                         <DialogTitle>Provision New Account</DialogTitle>
                         <DialogDescription>
-                          Create an active user for any of the 6 RBAC roles.
+                          Admin can assign Principal or HOD roles. Import Students &amp; Mentors via Bulk Import; HOD appoints Coordinators.
                         </DialogDescription>
                       </DialogHeader>
                       <form onSubmit={handleCreateUser}>
@@ -509,20 +451,15 @@ export function AdminUsersPanel({
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="ADMIN">Admin</SelectItem>
-                                  <SelectItem value="PRINCIPAL">
-                                    Principal
+                                  <SelectItem
+                                    value="PRINCIPAL"
+                                    disabled={Boolean(activePrincipal)}
+                                  >
+                                    {activePrincipal
+                                      ? `Principal (Assigned: ${activePrincipal.full_name})`
+                                      : "Principal"}
                                   </SelectItem>
                                   <SelectItem value="HOD">HOD</SelectItem>
-                                  <SelectItem value="COORDINATOR">
-                                    Coordinator
-                                  </SelectItem>
-                                  <SelectItem value="FACULTY">
-                                    Faculty / Mentor
-                                  </SelectItem>
-                                  <SelectItem value="STUDENT">
-                                    Student
-                                  </SelectItem>
                                 </SelectContent>
                               </Select>
                             </Field>

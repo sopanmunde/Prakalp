@@ -43,7 +43,6 @@ export const ROLE_MENU_CONFIGS: RoleMenuConfig[] = [
       { key: "departments", label: "Departments", view: "departments" },
       { key: "academic-years", label: "Academic Years", view: "academic-years" },
       { key: "projects", label: "Projects", view: "projects" },
-      { key: "approvals", label: "Approvals", view: "approvals" },
       { key: "bulk-import", label: "Bulk Import", view: "bulk-import" },
       { key: "rubrics", label: "Rubric Templates", view: "rubrics" },
       { key: "reports", label: "Reports and Analytics", view: "reports" },
@@ -87,9 +86,9 @@ export const ROLE_MENU_CONFIGS: RoleMenuConfig[] = [
   },
   {
     basePath: "/dashboard/mentor",
-    role: "FACULTY",
-    roleTitle: "Faculty",
-    subtitle: "Faculty dashboard layout: assigned groups and what needs review",
+    role: "MENTOR",
+    roleTitle: "Mentor",
+    subtitle: "Mentor dashboard layout: assigned groups and what needs review",
     headerMode: "notifications",
     items: [
       { key: "dashboard", label: "Dashboard", view: "dashboard" },

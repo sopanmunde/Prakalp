@@ -19,7 +19,7 @@ export default function HeroSection() {
             </h1>
             <p className="mx-auto my-6 max-w-2xl text-lg text-muted-foreground">
               Built with Next.js, NextAuth RBAC, FastAPI, PostgreSQL, and Gemini AI abstract
-              review for Admins, Principals, Faculty Mentors, and Student Groups.
+              review for Admins, Principals, Mentors, and Student Groups.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3">

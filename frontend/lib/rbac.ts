@@ -1,4 +1,4 @@
-﻿export type UserRole = "ADMIN" | "PRINCIPAL" | "HOD" | "COORDINATOR" | "FACULTY" | "STUDENT";
+export type UserRole = "ADMIN" | "PRINCIPAL" | "HOD" | "COORDINATOR" | "MENTOR" | "STUDENT";
 
 export type AccountStatus = "ACTIVE" | "PENDING" | "REJECTED" | "SUSPENDED";
 
@@ -21,7 +21,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   PRINCIPAL: "Principal",
   HOD: "HOD",
   COORDINATOR: "Coordinator",
-  FACULTY: "Faculty Guide",
+  MENTOR: "Mentor",
   STUDENT: "Student",
 };
 
@@ -30,7 +30,7 @@ export const ROLE_HOME: Record<UserRole, string> = {
   PRINCIPAL: "/dashboard/principal",
   HOD: "/dashboard/hod",
   COORDINATOR: "/dashboard/coordinator",
-  FACULTY: "/dashboard/mentor",
+  MENTOR: "/dashboard/mentor",
   STUDENT: "/dashboard/student",
 };
 

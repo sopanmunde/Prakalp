@@ -80,7 +80,7 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
             "email": "applicant.mentor@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "Dr. Kavita Rao",
-            "requested_role": "FACULTY",
+            "requested_role": "MENTOR",
         },
     )
     assert pending_resp.status_code == 201
@@ -107,7 +107,7 @@ def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: Te
         json={"email": "applicant.mentor@prakalp.edu", "password": "StrongPassword123!"},
     )
     assert allowed_login.status_code == 200
-    assert "FACULTY" in allowed_login.json()["user"]["roles"]
+    assert "MENTOR" in allowed_login.json()["user"]["roles"]
 
 
 def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
@@ -129,6 +129,15 @@ def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
         "role": "PRINCIPAL",
     }
     assert client.post("/api/v1/admin/users", headers=principal_headers, json=payload).status_code == 403
+    # Only one active Principal is allowed at a time -> 409 while seeded Principal is active
+    assert client.post("/api/v1/admin/users", headers=admin_headers, json=payload).status_code == 409
+
+    # Disable current Principal, then creating the new Principal succeeds
+    current_prin = next(
+        u for u in client.get("/api/v1/admin/users", headers=admin_headers).json()
+        if "PRINCIPAL" in u["roles"]
+    )
+    assert client.patch(f"/api/v1/admin/users/{current_prin['id']}", headers=admin_headers, json={"status": "SUSPENDED"}).status_code == 200
     created = client.post("/api/v1/admin/users", headers=admin_headers, json=payload)
     assert created.status_code == 201
     assert "PRINCIPAL" in created.json()["roles"]

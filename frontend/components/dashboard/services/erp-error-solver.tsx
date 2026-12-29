@@ -131,7 +131,7 @@ export function ErpErrorSolver({
       semester: String(raw.semester ?? ""),
       section: String(raw.section ?? ""),
       phone: String(raw.phone ?? ""),
-      role: String(raw.role ?? (batch.import_type === "FACULTY" ? "FACULTY" : "STUDENT")),
+      role: String(raw.role ?? (batch.import_type === "MENTOR" || batch.import_type === "FACULTY" ? "MENTOR" : "STUDENT")),
       designation: String(raw.designation ?? ""),
     });
   }
@@ -314,7 +314,7 @@ export function ErpErrorSolver({
               <SelectContent>
                 <SelectItem value="KEEP">Keep existing</SelectItem>
                 <SelectItem value="STUDENT">STUDENT</SelectItem>
-                <SelectItem value="FACULTY">FACULTY</SelectItem>
+                <SelectItem value="MENTOR">MENTOR</SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -459,7 +459,7 @@ export function ErpErrorSolver({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="STUDENT">STUDENT</SelectItem>
-                    <SelectItem value="FACULTY">FACULTY</SelectItem>
+                    <SelectItem value="MENTOR">MENTOR</SelectItem>
                     <SelectItem value="HOD">HOD</SelectItem>
                     <SelectItem value="COORDINATOR">COORDINATOR</SelectItem>
                   </SelectContent>
@@ -467,7 +467,7 @@ export function ErpErrorSolver({
               </Field>
               <Field>
                 <FieldLabel className="text-xs">
-                  {form.role === "STUDENT" ? "Roll Number *" : "Faculty / ERP ID"}
+                  {form.role === "STUDENT" ? "Roll Number *" : "Mentor / ERP ID"}
                 </FieldLabel>
                 <Input
                   value={form.role === "STUDENT" ? (form.roll_number ?? "") : (form.erp_id ?? "")}

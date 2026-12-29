@@ -81,7 +81,7 @@ export function CampaignOverview({
       badge: `${summary.role === "STUDENT" ? "Your group" : "Tracked"}`,
       subtitle: isExecutive
         ? "Registered student project teams"
-        : summary.role === "FACULTY"
+        : summary.role === "MENTOR"
           ? "Groups assigned to your mentorship"
           : "Active student group workspace",
       icon: Users,
@@ -98,7 +98,7 @@ export function CampaignOverview({
       value: summary.pending_approvals,
       badge: isExecutive ? "RBAC queue" : "Awaiting verdict",
       subtitle: isExecutive
-        ? "Faculty & Principal access requests"
+        ? "Mentor & Principal access requests"
         : "Submitted or under-review proposals",
       icon: Clock,
     },

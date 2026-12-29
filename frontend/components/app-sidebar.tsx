@@ -68,7 +68,7 @@ const WORKSPACE_ITEMS: NavItem[] = [
     title: "Mentor Reviews",
     href: "/dashboard/mentor",
     icon: ClipboardCheck,
-    roles: ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "FACULTY"],
+    roles: ["ADMIN", "PRINCIPAL", "HOD", "COORDINATOR", "MENTOR"],
   },
   {
     title: "Student Workspace",

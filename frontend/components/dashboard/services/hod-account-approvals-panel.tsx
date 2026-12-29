@@ -123,10 +123,10 @@ export function HodAccountApprovalsPanel({ department }: { department?: Departme
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="size-4 text-primary" />
-            Pending Faculty &amp; Coordinator Accounts
+            Pending Mentor &amp; Coordinator Accounts
           </CardTitle>
           <CardDescription>
-            HOD approves or rejects Faculty and Coordinator registrations within your department.
+            HOD approves or rejects Mentor and Coordinator registrations within your department.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -142,7 +142,7 @@ export function HodAccountApprovalsPanel({ department }: { department?: Departme
               emptyState={
                 <EmptyState
                   title="No pending staff accounts"
-                  description="New Faculty and Coordinator registrations in your department will appear here."
+                  description="New Mentor and Coordinator registrations in your department will appear here."
                   icon={ShieldCheck}
                   compact
                 />

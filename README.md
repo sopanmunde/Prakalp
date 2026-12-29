@@ -8,7 +8,7 @@ Role-governed academic project management platform built with **Next.js 16 (App 
 |---|---|---|
 | **Admin** | `ADMIN` | Full platform governance, user provisioning, approve/reject Principal & Faculty requests, mentor assignment, user list, audit logs |
 | **Principal** | `PRINCIPAL` | Final institution-wide figures only: analytics, reports and result publication. No user list or audit logs |
-| **Faculty / Mentor** | `FACULTY` | View assigned student groups, inspect AI originality reports, approve or request revisions on proposals |
+| **Mentor** | `MENTOR` | View assigned student groups, inspect AI originality reports, approve or request revisions on proposals |
 | **Student (In Groups)** | `STUDENT` | Open self-registration, create/join 1–4 member groups via join code, manage team & proposals, run AI abstract checks, submit for review |
 
 ## Project Structure

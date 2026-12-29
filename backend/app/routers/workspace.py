@@ -161,7 +161,7 @@ def _can_access_group(db: Session, user: User, group: Group) -> bool:
             if coord_batch_ids and group.batch_id is not None and group.batch_id not in coord_batch_ids:
                 return False
         return True
-    if "FACULTY" in role_names:
+    if "MENTOR" in role_names:
         is_assigned = any(a.faculty_id == user.id for a in group.guide_allocations)
         scoped = get_scoped_department_ids(db, user)
         in_dept = scoped is None or (group.department_id is not None and group.department_id in scoped)
@@ -346,7 +346,7 @@ def workspace_overview(
                 if coord_batch_ids and g.batch_id is not None and g.batch_id not in coord_batch_ids:
                     return False
             return True
-        if "FACULTY" in role_set:
+        if "MENTOR" in role_set:
             is_assigned = any(a.faculty_id == current_user.id for a in g.guide_allocations)
             in_dept = scoped_depts is None or (g.department_id is not None and g.department_id in scoped_depts)
             return is_assigned or in_dept
@@ -605,8 +605,8 @@ def update_milestone(
         ms.review_notes = payload.review_notes.strip()
     if payload.status is not None:
         normalized = payload.status.upper()
-        if normalized in {"APPROVED", "RETURNED"} and not user_has_role(db, current_user, "FACULTY", "HOD", "COORDINATOR"):
-            raise HTTPException(status_code=403, detail="Only faculty or HOD can approve or return milestones.")
+        if normalized in {"APPROVED", "RETURNED"} and not user_has_role(db, current_user, "MENTOR", "HOD", "COORDINATOR"):
+            raise HTTPException(status_code=403, detail="Only mentor or HOD can approve or return milestones.")
         ms.status = normalized
         if normalized == "APPROVED":
             ms.approved_by = current_user.id
@@ -901,7 +901,7 @@ def list_coordinators(
             select(UserRoleAssignment)
             .join(Role, Role.id == UserRoleAssignment.role_id)
             .options(selectinload(UserRoleAssignment.user))
-            .where(Role.name.in_(["FACULTY", "COORDINATOR"]))
+            .where(Role.name.in_(["MENTOR", "COORDINATOR"]))
         ).all()
     )
 
@@ -933,7 +933,7 @@ def list_coordinators(
 @router.post("/coordinators/assign", response_model=CoordinatorBatchOut)
 def assign_batch_coordinator(
     payload: CoordinatorAssignIn,
-    current_user: User = Depends(require_roles("HOD", "ADMIN")),
+    current_user: User = Depends(require_roles("HOD")),
     db: Session = Depends(get_db),
 ) -> CoordinatorBatchOut:
     batch = db.scalar(
@@ -950,8 +950,8 @@ def assign_batch_coordinator(
         raise HTTPException(status_code=404, detail="Faculty user not found.")
     if faculty.department_id != batch.department_id:
         raise HTTPException(status_code=400, detail="Coordinator must belong to the same department as their Faculty profile.")
-    if not user_has_role(db, faculty, "FACULTY"):
-        raise HTTPException(status_code=400, detail="Only Faculty members can be appointed as Coordinator.")
+    if not user_has_role(db, faculty, "MENTOR"):
+        raise HTTPException(status_code=400, detail="Only Mentor members can be appointed as Coordinator.")
 
     coord_role = db.scalar(select(Role).where(Role.name == "COORDINATOR"))
     now = datetime.now(timezone.utc)
@@ -2219,7 +2219,7 @@ def list_hod_pending_accounts(
         if scoped is not None and (u.department_id is None or u.department_id not in scoped):
             continue
         roles = set(get_role_names(db, u))
-        if roles.intersection({"FACULTY", "COORDINATOR"}):
+        if roles.intersection({"MENTOR", "COORDINATOR"}):
             out.append(serialize_user(db, u))
     return out
 
@@ -2237,8 +2237,8 @@ def decide_hod_pending_account(
     if target.department_id:
         assert_department_scope(db, current_user, target.department_id)
     roles = set(get_role_names(db, target))
-    if not roles.intersection({"FACULTY", "COORDINATOR"}):
-        raise HTTPException(status_code=403, detail="HOD can only approve or reject Faculty and Coordinator accounts.")
+    if not roles.intersection({"MENTOR", "COORDINATOR"}):
+        raise HTTPException(status_code=403, detail="HOD can only approve or reject Mentor and Coordinator accounts.")
 
     old_status = target.status.value
     if payload.decision == "APPROVE":
@@ -2251,9 +2251,9 @@ def decide_hod_pending_account(
             user_id=target.id,
             title=f"Account {target.status.value}",
             body=(
-                "Your Faculty/Coordinator account has been approved by the HOD. You can now sign in."
+                "Your Mentor/Coordinator account has been approved by the HOD. You can now sign in."
                 if payload.decision == "APPROVE"
-                else f"Your Faculty/Coordinator account request was rejected. Reason: {payload.reason or 'Not specified'}."
+                else f"Your Mentor/Coordinator account request was rejected. Reason: {payload.reason or 'Not specified'}."
             ),
             status=NotificationStatus.UNREAD,
         )
@@ -2262,7 +2262,7 @@ def decide_hod_pending_account(
         target.email,
         f"Prakalp Account {target.status.value}",
         (
-            f"Hello {target.full_name},\n\nYour Faculty/Coordinator account has been approved by your HOD."
+            f"Hello {target.full_name},\n\nYour Mentor/Coordinator account has been approved by your HOD."
             if payload.decision == "APPROVE"
             else f"Hello {target.full_name},\n\nYour account request was rejected. Reason: {payload.reason or 'Not specified'}."
         ),
@@ -2345,7 +2345,7 @@ def add_late_student(
 
 @router.post("/milestones/check-overdue")
 def check_overdue_milestones(
-    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN", "FACULTY")),
+    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN", "MENTOR")),
     db: Session = Depends(get_db),
 ) -> dict:
     now = datetime.now(timezone.utc)

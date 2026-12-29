@@ -202,7 +202,7 @@ def _assert_group_read_access(db: Session, user: User, group: Group) -> None:
         return
     if user_has_role(db, user, "HOD", "COORDINATOR") and _group_in_scope(db, user, group):
         return
-    if user_has_role(db, user, "FACULTY") and any(a.faculty_id == user.id for a in group.guide_allocations):
+    if user_has_role(db, user, "MENTOR") and any(a.faculty_id == user.id for a in group.guide_allocations):
         return
     if user_has_role(db, user, "STUDENT") and user_belongs_to_group(user, group):
         return
@@ -252,7 +252,12 @@ def list_eligible_students(
     if not student_role:
         return []
     student_user_ids = set(
-        db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == student_role.id)).all()
+        db.scalars(
+            select(UserRoleAssignment.user_id).where(
+                UserRoleAssignment.role_id == student_role.id,
+                UserRoleAssignment.valid_to.is_(None),
+            )
+        ).all()
     )
     user_stmt = (
         select(User)
@@ -260,7 +265,9 @@ def list_eligible_students(
         .where(User.id.in_(student_user_ids), User.status == UserStatus.ACTIVE)
     )
     if allowed_depts is not None:
-        user_stmt = user_stmt.where(User.department_id.in_(allowed_depts))
+        user_stmt = user_stmt.where(
+            (User.department_id.in_(allowed_depts)) | (User.department_id.is_(None))
+        )
     users = list(db.scalars(user_stmt.order_by(User.full_name.asc())).all())
 
     out: list[EligibleStudentOut] = []
@@ -326,17 +333,26 @@ def list_faculty_guides(
     else:
         allowed_depts = {department_id} if department_id is not None else None
 
-    fac_role = db.scalar(select(Role).where(Role.name == "FACULTY"))
+    fac_role = db.scalar(select(Role).where(Role.name == "MENTOR"))
     if not fac_role:
         return []
-    fac_ids = set(db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == fac_role.id)).all())
+    fac_ids = set(
+        db.scalars(
+            select(UserRoleAssignment.user_id).where(
+                UserRoleAssignment.role_id == fac_role.id,
+                UserRoleAssignment.valid_to.is_(None),
+            )
+        ).all()
+    )
     fac_stmt = (
         select(User)
         .options(selectinload(User.department))
         .where(User.id.in_(fac_ids), User.status == UserStatus.ACTIVE)
     )
     if allowed_depts is not None:
-        fac_stmt = fac_stmt.where(User.department_id.in_(allowed_depts))
+        fac_stmt = fac_stmt.where(
+            (User.department_id.in_(allowed_depts)) | (User.department_id.is_(None))
+        )
     faculty_users = list(db.scalars(fac_stmt.order_by(User.full_name.asc())).all())
     counts = dict(
         db.execute(
@@ -400,10 +416,17 @@ def suggest_equal_workload_guides(
     if not target_groups:
         return []
 
-    fac_role = db.scalar(select(Role).where(Role.name == "FACULTY"))
+    fac_role = db.scalar(select(Role).where(Role.name == "MENTOR"))
     if not fac_role:
         return []
-    fac_ids = set(db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == fac_role.id)).all())
+    fac_ids = set(
+        db.scalars(
+            select(UserRoleAssignment.user_id).where(
+                UserRoleAssignment.role_id == fac_role.id,
+                UserRoleAssignment.valid_to.is_(None),
+            )
+        ).all()
+    )
     faculty_users = list(
         db.scalars(
             select(User)
@@ -506,7 +529,7 @@ def list_groups(q: str | None = None, limit: int = 50, offset: int = 0, current_
             g for g in groups
             if g.department_id in scoped_ids and (not coord_batch_ids or g.batch_id is None or g.batch_id in coord_batch_ids)
         ]
-    elif user_has_role(db, current_user, "FACULTY"):
+    elif user_has_role(db, current_user, "MENTOR"):
         visible = [g for g in groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible = [g for g in groups if user_belongs_to_group(current_user, g)]
@@ -730,8 +753,8 @@ def save_guide_preferences(
 
     for fid in payload.faculty_ids:
         fac = db.get(User, fid)
-        if not fac or not user_has_role(db, fac, "FACULTY") or fac.status != UserStatus.ACTIVE:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="All selected guide preferences must be active faculty members.")
+        if not fac or not user_has_role(db, fac, "MENTOR") or fac.status != UserStatus.ACTIVE:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="All selected mentor preferences must be active mentors.")
 
     for existing in list(db.scalars(select(GuidePreference).where(GuidePreference.group_id == group.id)).all()):
         db.delete(existing)
@@ -841,8 +864,8 @@ def assign_guide(group_id: uuid.UUID, payload: AssignMentorRequest, current_user
     group = _load_group_or_404(db, group_id)
     assert_department_scope(db, current_user, group.department_id)
     faculty = db.get(User, payload.faculty_id)
-    if not faculty or not user_has_role(db, faculty, "FACULTY"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected user is not a FACULTY member.")
+    if not faculty or not user_has_role(db, faculty, "MENTOR"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected user is not a MENTOR member.")
     if faculty.status != UserStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected faculty member is not active.")
     if group.department_id is not None and faculty.department_id is not None and faculty.department_id != group.department_id:

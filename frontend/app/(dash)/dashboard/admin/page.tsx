@@ -5,13 +5,11 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowRight,
   Building2,
   CalendarClock,
   CheckCircle2,
-  Clock,
   FolderKanban,
   GraduationCap,
   History,
@@ -46,7 +44,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { DataTable } from "@/components/ui/data-table";
 import {
   Item,
   ItemActions,
@@ -63,7 +60,6 @@ import { ErrorState, LoadingState } from "@/components/dashboard/shared/error-st
 import { RolePageShell } from "@/components/dashboard/shared/role-page-shell";
 import { buildAdmincnOverviewProps } from "@/lib/admincn-metrics";
 import { DashboardStatCard } from "@/components/dashboard/shared/stat-card";
-import { StatusBadge } from "@/components/dashboard/shared/status-badge";
 import { WireframeCard } from "@/components/dashboard/shared/wireframe-card";
 import { ProjectsTable } from "@/components/dashboard/projects-table";
 import {
@@ -188,10 +184,9 @@ function AdminDashboardInner() {
     overview?.user_role_counts?.["STUDENT"] ??
     users.filter((u) => u.roles.includes("STUDENT")).length;
   const facultyCount =
-    overview?.user_role_counts?.["FACULTY"] ??
-    users.filter((u) => u.roles.includes("FACULTY")).length;
-  const pendingApprovals =
-    summary?.pending_approvals ?? overview?.groups_to_approve_count ?? 0;
+    overview?.user_role_counts?.["MENTOR"] ??
+    users.filter((u) => u.roles.includes("MENTOR")).length;
+  const totalGroupsCount = summary?.total_groups ?? groups.length;
 
   const deptChartData = useMemo(() => {
     const fromOverview = (overview?.departments_summary ?? []).map((d) => ({
@@ -237,72 +232,6 @@ function AdminDashboardInner() {
     ];
   }, [summary]);
 
-  const pendingUsers = useMemo(
-    () => users.filter((u) => u.status === "PENDING"),
-    [users]
-  );
-  const pendingGroups = useMemo(
-    () => groups.filter((g) => g.status === "PENDING"),
-    [groups]
-  );
-
-  const pendingUserColumns: ColumnDef<UserDto>[] = [
-    {
-      accessorKey: "full_name",
-      header: "Name",
-      cell: ({ row }) => (
-        <span className="font-medium text-xs">{row.original.full_name}</span>
-      ),
-    },
-    {
-      accessorKey: "email",
-      header: "Email",
-      cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground">
-          {row.original.email}
-        </span>
-      ),
-    },
-    {
-      accessorKey: "primary_role",
-      header: "Role",
-      cell: ({ row }) => (
-        <Badge variant="outline" className="text-xs">
-          {row.original.primary_role ?? row.original.roles[0]}
-        </Badge>
-      ),
-    },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
-    },
-  ];
-
-  const pendingGroupColumns: ColumnDef<GroupDto>[] = [
-    {
-      accessorKey: "name",
-      header: "Group",
-      cell: ({ row }) => (
-        <span className="font-medium text-xs">{row.original.name}</span>
-      ),
-    },
-    {
-      id: "members",
-      header: "Members",
-      cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {row.original.members.length}
-        </span>
-      ),
-    },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
-    },
-  ];
-
   if (loading && !overview) return <LoadingState />;
   if (error) {
     return (
@@ -342,11 +271,11 @@ function AdminDashboardInner() {
               subtitle="registered students"
             />
             <DashboardStatCard
-              title="Total Faculty"
+              title="Total Mentors"
               value={facultyCount}
               icon={Users}
               tone="emerald"
-              subtitle="faculty & mentors"
+              subtitle="mentors & guides"
             />
             <DashboardStatCard
               title="Departments"
@@ -363,11 +292,11 @@ function AdminDashboardInner() {
               subtitle="all statuses"
             />
             <DashboardStatCard
-              title="Pending Approvals"
-              value={pendingApprovals}
-              icon={Clock}
+              title="Total Groups"
+              value={totalGroupsCount}
+              icon={Users}
               tone="rose"
-              subtitle="need attention"
+              subtitle="registered project teams"
             />
             <DashboardStatCard
               title="Academic Year"
@@ -518,7 +447,7 @@ function AdminDashboardInner() {
 
             <WireframeCard
               title="Recent audit log"
-              subtitle="Latest role changes, approvals and actions"
+              subtitle="Latest role changes and system actions"
               className="lg:col-span-5"
               action={
                 <Button
@@ -682,73 +611,6 @@ function AdminDashboardInner() {
         </WireframeCard>
       )}
 
-      {activeView === "approvals" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <DashboardStatCard
-              title="Pending Account Approvals"
-              value={pendingUsers.length}
-              icon={Clock}
-              subtitle="users awaiting activation"
-            />
-            <DashboardStatCard
-              title="Groups Awaiting Approval"
-              value={pendingGroups.length}
-              icon={Users}
-              subtitle="student groups pending HOD/Admin action"
-            />
-            <DashboardStatCard
-              title="Projects In Review"
-              value={
-                projects.filter((p) =>
-                  ["SUBMITTED", "UNDER_GUIDE_REVIEW", "HOD_REVIEW"].includes(
-                    p.status
-                  )
-                ).length
-              }
-              icon={FolderKanban}
-              subtitle="submitted / guide / HOD review"
-            />
-          </div>
-
-          <WireframeCard
-            title="Pending User Accounts"
-            subtitle="Approve or disable users from the Users and Roles view"
-            metric={pendingUsers.length}
-            highlighted
-            action={
-              <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
-                <Link href="/dashboard/admin?view=users">Manage Users</Link>
-              </Button>
-            }
-          >
-            <DataTable
-              columns={pendingUserColumns}
-              data={pendingUsers}
-              pageSize={10}
-              emptyState={
-                <EmptyState title="No pending user approvals" compact />
-              }
-            />
-          </WireframeCard>
-
-          <WireframeCard
-            title="Pending Group Approvals"
-            subtitle="Student teams awaiting activation"
-            metric={pendingGroups.length}
-          >
-            <DataTable
-              columns={pendingGroupColumns}
-              data={pendingGroups}
-              pageSize={10}
-              emptyState={
-                <EmptyState title="No pending group approvals" compact />
-              }
-            />
-          </WireframeCard>
-        </div>
-      )}
-
       {activeView === "bulk-import" && (
         <div className="space-y-6">
           <ErpImportWorkflowPanel
@@ -838,7 +700,7 @@ function AdminDashboardInner() {
                 <ItemTitle>Roles &amp; Permissions</ItemTitle>
                 <ItemDescription>
                   Role-based access is enforced by backend RBAC
-                  (Admin/Principal/HOD/Coordinator/Faculty/Student).
+                  (Admin/Principal/HOD/Coordinator/Mentor/Student).
                 </ItemDescription>
               </ItemContent>
             </Item>

@@ -60,6 +60,7 @@ import {
 } from "@/components/dashboard/services/erp-attr-selects";
 import { ErpAddUserDialog } from "@/components/dashboard/services/erp-add-user-dialog";
 import {
+  apiFetch,
   cpmsApi,
   type BatchDto,
   type DepartmentDto,
@@ -107,13 +108,22 @@ export function ErpDirectoryPanel({
 
   const [editTarget, setEditTarget] = useState<DirectoryUserDto | null>(null);
   const [editForm, setEditForm] = useState<DirectoryUserUpdatePayload>({});
+  const [editRoleChoice, setEditRoleChoice] = useState<"KEEP" | "PRINCIPAL" | "HOD">("KEEP");
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
-  const [addRole, setAddRole] = useState<"STUDENT" | "FACULTY">("STUDENT");
+  const [addRole, setAddRole] = useState<"STUDENT" | "MENTOR">("STUDENT");
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const activePrincipal = useMemo(
+    () =>
+      users.find(
+        (u) => u.status === "ACTIVE" && u.roles.includes("PRINCIPAL")
+      ) ?? null,
+    [users]
+  );
 
   const loadDirectory = useCallback(async () => {
     setLoading(true);
@@ -142,7 +152,7 @@ export function ErpDirectoryPanel({
     const bucketMap = new Map<string, { dept: string; className: string; count: number }>();
     for (const u of users) {
       if (roleFilter === "STUDENT" && !u.roles.includes("STUDENT")) continue;
-      if (roleFilter === "FACULTY" && !u.roles.some((r) => ["FACULTY", "HOD", "COORDINATOR", "MENTOR"].includes(r))) continue;
+      if (roleFilter === "MENTOR" && !u.roles.some((r) => ["MENTOR", "HOD", "COORDINATOR"].includes(r))) continue;
       if (u.department_code) depts.add(u.department_code);
       if (u.class_name) classes.add(u.class_name);
       if (u.semester) sems.add(u.semester);
@@ -171,12 +181,16 @@ export function ErpDirectoryPanel({
     const list = users.filter((u) => {
       if (roleFilter === "STUDENT" && !u.roles.includes("STUDENT")) return false;
       if (
-        roleFilter === "FACULTY" &&
-        !u.roles.some((r) => ["FACULTY", "HOD", "COORDINATOR", "MENTOR"].includes(r))
+        roleFilter === "MENTOR" &&
+        !u.roles.some((r) => ["MENTOR", "HOD", "COORDINATOR"].includes(r))
       ) {
         return false;
       }
-      if (deptFilter !== "ALL" && (u.department_code ?? "") !== deptFilter) return false;
+      if (deptFilter === "UNASSIGNED") {
+        if (u.department_code) return false;
+      } else if (deptFilter !== "ALL" && (u.department_code ?? "") !== deptFilter) {
+        return false;
+      }
       if (classFilter !== "ALL" && (u.class_name ?? "") !== classFilter) return false;
       if (semFilter !== "ALL" && (u.semester ?? "") !== semFilter) return false;
       if (secFilter !== "ALL" && (u.section ?? "") !== secFilter) return false;
@@ -278,6 +292,7 @@ export function ErpDirectoryPanel({
 
   function openEdit(u: DirectoryUserDto) {
     setEditTarget(u);
+    setEditRoleChoice("KEEP");
     setEditForm({
       full_name: u.full_name,
       email: u.email,
@@ -298,8 +313,22 @@ export function ErpDirectoryPanel({
     if (!editTarget) return;
     setSavingEdit(true);
     try {
-      await cpmsApi.updateDirectoryUser(editTarget.id, editForm);
-      toast.success(`Updated ${editForm.full_name ?? editTarget.full_name}.`);
+      const updated = await cpmsApi.updateDirectoryUser(editTarget.id, editForm);
+      if (editRoleChoice !== "KEEP") {
+        await apiFetch(`/admin/users/${editTarget.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            role: editRoleChoice,
+            department_id: updated.department_id ?? undefined,
+            is_primary: true,
+          }),
+        });
+      }
+      toast.success(
+        editRoleChoice !== "KEEP"
+          ? `Updated ${updated.full_name} and assigned role ${editRoleChoice}.`
+          : `Updated ${editForm.full_name ?? editTarget.full_name}.`
+      );
       setEditTarget(null);
       await loadDirectory();
       await onChanged?.();
@@ -350,7 +379,7 @@ export function ErpDirectoryPanel({
         <div className="min-w-0 space-y-0.5">
           <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
             <Users className="size-4 text-primary" />
-            Existing Students &amp; Faculty Directory
+            Existing Students &amp; Mentors Directory
           </CardTitle>
           <CardDescription className="text-xs">
             Choose a department and class to sort and manage records — use the edit and delete icons on each row to update or remove accounts.
@@ -374,12 +403,12 @@ export function ErpDirectoryPanel({
             variant="outline"
             size="sm"
             onClick={() => {
-              setAddRole("FACULTY");
+              setAddRole("MENTOR");
               setAddOpen(true);
             }}
           >
             <UserPlus className="mr-1.5 size-3.5" />
-            Add Faculty
+            Add Mentor
           </Button>
           {selectedIds.size > 0 && (
             <Button
@@ -424,7 +453,7 @@ export function ErpDirectoryPanel({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="STUDENT">Students (All Depts)</SelectItem>
-              <SelectItem value="FACULTY">Faculty Records</SelectItem>
+              <SelectItem value="MENTOR">Mentor Records</SelectItem>
               <SelectItem value="ALL">All Accounts</SelectItem>
             </SelectContent>
           </Select>
@@ -434,6 +463,7 @@ export function ErpDirectoryPanel({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Departments (All)</SelectItem>
+              <SelectItem value="UNASSIGNED">Unassigned Dept</SelectItem>
               {options.depts.map((d) => (
                 <SelectItem key={d} value={d}>{d}</SelectItem>
               ))}
@@ -513,7 +543,7 @@ export function ErpDirectoryPanel({
                     key={`${b.dept}|${b.className}`}
                     type="button"
                     onClick={() => {
-                      setDeptFilter(b.dept === "Unassigned" ? "ALL" : b.dept);
+                      setDeptFilter(b.dept === "Unassigned" ? "UNASSIGNED" : b.dept);
                       setClassFilter(
                         b.className === "Faculty" || b.className === "General"
                           ? "ALL"
@@ -861,6 +891,41 @@ export function ErpDirectoryPanel({
                       value={editForm.designation ?? ""}
                       onChange={(e) => setEditForm((f) => ({ ...f, designation: e.target.value }))}
                     />
+                  </Field>
+                  <Field>
+                    <FieldLabel className="text-xs">Max Groups</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={editForm.max_groups ?? 4}
+                      onChange={(e) =>
+                        setEditForm((f) => ({ ...f, max_groups: Number(e.target.value) || 4 }))
+                      }
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel className="text-xs">Assign Role (Admin: Principal / HOD)</FieldLabel>
+                    <Select
+                      value={editRoleChoice}
+                      onValueChange={(v) => setEditRoleChoice(v as "KEEP" | "PRINCIPAL" | "HOD")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="KEEP">Keep Current ({editTarget?.role})</SelectItem>
+                        <SelectItem value="HOD">HOD</SelectItem>
+                        <SelectItem
+                          value="PRINCIPAL"
+                          disabled={Boolean(activePrincipal && activePrincipal.id !== editTarget?.id)}
+                        >
+                          {activePrincipal && activePrincipal.id !== editTarget?.id
+                            ? `Principal (Assigned: ${activePrincipal.full_name})`
+                            : "Principal"}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </Field>
                 </>
               )}

@@ -19,7 +19,7 @@ const FEATURES = [
     icon: ShieldCheck,
     title: "6-Role RBAC Security",
     description:
-      "Enforced across NextAuth middleware and FastAPI dependencies for Admin, Principal, HOD, Coordinator, Faculty/Mentor, and Student accounts.",
+      "Enforced across NextAuth middleware and FastAPI dependencies for Admin, Principal, HOD, Coordinator, Mentor, and Student accounts.",
   },
   {
     icon: Users,
@@ -31,7 +31,7 @@ const FEATURES = [
     icon: ClipboardCheck,
     title: "Mentor & HOD Approvals",
     description:
-      "Faculty mentors inspect proposals and record review decisions while HODs and Coordinators govern group & guide allocation.",
+      "Mentors inspect proposals and record review decisions while HODs and Coordinators govern group & guide allocation.",
   },
   {
     icon: Database,

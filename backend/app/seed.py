@@ -205,7 +205,7 @@ def seed_demo_data(db: Session) -> None:
         )
         db.add(u)
         db.flush()
-        _assign_role(db, u, roles[role_name], dept if role_name in {"HOD", "COORDINATOR", "FACULTY", "STUDENT"} else None, primary=primary)
+        _assign_role(db, u, roles[role_name], dept if role_name in {"HOD", "COORDINATOR", "MENTOR", "STUDENT"} else None, primary=primary)
         if roll and dept:
             db.add(
                 StudentProfile(
@@ -226,12 +226,12 @@ def seed_demo_data(db: Session) -> None:
     hod = mk("hod.cse@prakalp.edu", "Dr. Meera Kulkarni", "HOD", cse)
     hod_ece = mk("hod.ece@prakalp.edu", "Dr. Vikram Joshi", "HOD", ece)
     coord = mk("coordinator.cse@prakalp.edu", "Prof. Suresh Patil", "COORDINATOR", cse)
-    _assign_role(db, coord, roles["FACULTY"], cse, primary=False)
+    _assign_role(db, coord, roles["MENTOR"], cse, primary=False)
     batch_cse.coordinator_id = coord.id
 
-    faculty = mk("faculty@prakalp.edu", "Prof. Ananya Kulkarni", "FACULTY", cse)
-    faculty2 = mk("faculty2@prakalp.edu", "Dr. Rohan Deshpande", "FACULTY", cse)
-    faculty3 = mk("faculty3@prakalp.edu", "Prof. Sneha Nair", "FACULTY", ece)
+    faculty = mk("faculty@prakalp.edu", "Prof. Ananya Kulkarni", "MENTOR", cse)
+    faculty2 = mk("faculty2@prakalp.edu", "Dr. Rohan Deshpande", "MENTOR", cse)
+    faculty3 = mk("faculty3@prakalp.edu", "Prof. Sneha Nair", "MENTOR", ece)
 
     student = mk("student@prakalp.edu", "Sopan Munde", "STUDENT", cse, roll="CSE-2026-014", batch=batch_cse)
     student2 = mk("student2@prakalp.edu", "Aarav Patil", "STUDENT", cse, roll="CSE-2026-022", batch=batch_cse)
@@ -298,7 +298,7 @@ def seed_demo_data(db: Session) -> None:
         WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=student.id, stage="Group Registration", action="SUBMITTED", comment="Group registered with 2 members"),
         WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=coord.id, stage="Proposal Selection", action="PROPOSAL_SELECTED", comment="Selected Proposal 1"),
         WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=coord.id, stage="Guide Assignment", action="GUIDE_ASSIGNED", comment="Assigned Prof. Ananya Kulkarni"),
-        WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=faculty.id, stage="Faculty Review", action="RECOMMENDED", comment="Recommended for HOD approval"),
+        WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=faculty.id, stage="Mentor Review", action="RECOMMENDED", comment="Recommended for HOD approval"),
         WorkflowEvent(group_id=group.id, project_id=proj1.id, actor_id=hod.id, stage="HOD Final Approval", action="APPROVED", comment="Approved"),
     ])
 

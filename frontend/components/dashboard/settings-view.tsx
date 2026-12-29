@@ -69,7 +69,7 @@ interface SettingsUser {
 const NOTIF_ROWS = [
   { key: "status", group: "Projects", label: "Project Status Updates", desc: "When proposal stage, guide assignment, or HOD decision changes." },
   { key: "deadlines", group: "Projects", label: "Deadline Reminders", desc: "Before the 48-hour edit window or review deadline expires." },
-  { key: "comments", group: "Projects", label: "Guide & HOD Comments", desc: "When Faculty Guide or HOD posts feedback or requests changes." },
+  { key: "comments", group: "Projects", label: "Guide & HOD Comments", desc: "When Mentor or HOD posts feedback or requests changes." },
   { key: "roles", group: "Account & RBAC", label: "Role & Permission Changes", desc: "When your department scope or role assignments are updated." },
   { key: "submissions", group: "Account & RBAC", label: "New Submissions & Reviews", desc: "When groups submit proposals or review schedules are published." },
 ];

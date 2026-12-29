@@ -122,7 +122,6 @@ def _assign_role(db: Session, user: User, role_name: str, department_id=None, *,
             UserRoleAssignment.user_id == user.id,
             UserRoleAssignment.role_id == role.id,
             UserRoleAssignment.department_id == department_id,
-            UserRoleAssignment.valid_to.is_(None),
         )
     )
     if not existing:
@@ -135,8 +134,12 @@ def _assign_role(db: Session, user: User, role_name: str, department_id=None, *,
                 valid_from=now,
             )
         )
-    elif primary:
-        existing.is_primary = True
+    else:
+        existing.valid_to = None
+        if existing.valid_from is None:
+            existing.valid_from = now
+        if primary:
+            existing.is_primary = True
 
 
 @router.get("/users", response_model=list[UserPublic])
@@ -181,6 +184,30 @@ def list_users(
     return result[offset : offset + limit]
 
 
+def _assert_single_active_principal(db: Session, *, exclude_user_id: uuid.UUID | None = None) -> None:
+    principal_role = db.scalar(select(Role).where(Role.name == "PRINCIPAL"))
+    if not principal_role:
+        return
+    stmt = (
+        select(User)
+        .join(UserRoleAssignment, UserRoleAssignment.user_id == User.id)
+        .where(
+            UserRoleAssignment.role_id == principal_role.id,
+            UserRoleAssignment.valid_to.is_(None),
+            User.status == UserStatus.ACTIVE,
+            User.is_active.is_(True),
+        )
+    )
+    if exclude_user_id is not None:
+        stmt = stmt.where(User.id != exclude_user_id)
+    existing = db.scalar(stmt)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Only one active Principal is allowed at a time (currently {existing.full_name} · {existing.email}). Change or disable the current Principal first.",
+        )
+
+
 @router.post("/users", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: AdminCreateUserRequest,
@@ -196,6 +223,8 @@ def create_user(
         status_enum = UserStatus(payload.status)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid status.")
+    if payload.role == "PRINCIPAL" and status_enum == UserStatus.ACTIVE:
+        _assert_single_active_principal(db)
 
     user = User(
         email=normalized_email,
@@ -348,6 +377,10 @@ def update_user(
             target_user.status = UserStatus(payload.status)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid status.")
+        if target_user.status == UserStatus.ACTIVE:
+            if user_has_role(db, target_user, "PRINCIPAL") or payload.role == "PRINCIPAL":
+                _assert_single_active_principal(db, exclude_user_id=target_user.id)
+            target_user.is_active = True
         if target_user.status in {UserStatus.REJECTED, UserStatus.SUSPENDED}:
             target_user.is_active = False
             now = datetime.now(timezone.utc)
@@ -361,8 +394,21 @@ def update_user(
                 assignment.is_primary = False
     if payload.department_id is not None:
         target_user.department_id = payload.department_id
+        _sync_user_department_roles(db, target_user, payload.department_id)
     if payload.role is not None:
-        _assign_role(db, target_user, payload.role, payload.department_id or target_user.department_id, primary=bool(payload.is_primary))
+        if payload.role not in {"PRINCIPAL", "HOD"}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Admin can only assign PRINCIPAL or HOD roles. HOD assigns Coordinators.",
+            )
+        if payload.role == "PRINCIPAL" and target_user.status == UserStatus.ACTIVE and target_user.is_active:
+            _assert_single_active_principal(db, exclude_user_id=target_user.id)
+        was_mentor = user_has_role(db, target_user, "MENTOR") or bool(target_user.faculty_profile)
+        dept_for_role = payload.department_id or target_user.department_id
+        _assign_role(db, target_user, payload.role, dept_for_role, primary=bool(payload.is_primary))
+        db.flush()
+        if payload.role == "HOD" and was_mentor:
+            _ensure_faculty_role(db, target_user, dept_for_role)
 
     record_audit(
         db,
@@ -925,12 +971,14 @@ def _detect_record_type(row: dict[str, str], import_type: str) -> str:
         or ""
     ).strip().lower()
     if role_raw:
-        if role_raw in _FACULTY_ROLE_TOKENS or "prof" in role_raw or "fac" in role_raw or "hod" in role_raw or "coord" in role_raw:
-            return "FACULTY"
+        if role_raw in _FACULTY_ROLE_TOKENS or "prof" in role_raw or "fac" in role_raw or "mentor" in role_raw or "hod" in role_raw or "coord" in role_raw:
+            return "MENTOR"
         if role_raw in _STUDENT_ROLE_TOKENS or "stud" in role_raw:
             return "STUDENT"
-    if import_type in ("STUDENT", "FACULTY"):
-        return import_type
+    if import_type == "STUDENT":
+        return "STUDENT"
+    if import_type in ("MENTOR", "FACULTY"):
+        return "MENTOR"
     has_faculty_hints = bool(
         row.get("designation")
         or row.get("faculty_code")
@@ -948,7 +996,7 @@ def _detect_record_type(row: dict[str, str], import_type: str) -> str:
         or row.get("admission_status")
     )
     if has_faculty_hints and not has_student_hints:
-        return "FACULTY"
+        return "MENTOR"
     return "STUDENT"
 
 
@@ -958,7 +1006,7 @@ def _resolve_role_label(row: dict[str, str], record_type: str) -> str:
     role_raw = (row.get("role") or row.get("designation") or "").strip().upper()
     if role_raw in {"HOD", "COORDINATOR"}:
         return role_raw
-    return "FACULTY"
+    return "MENTOR"
 
 
 def _extract_row_attrs(row: dict[str, str], import_type: str) -> dict:
@@ -1037,7 +1085,7 @@ def _sort_preview_rows(rows: list[dict]) -> list[dict]:
 def _build_summary_breakdown(preview_rows: list[dict]) -> dict:
     active = [r for r in preview_rows if r.get("status") != "REMOVED"]
     students = sum(1 for r in active if r.get("record_type") == "STUDENT")
-    faculty = sum(1 for r in active if r.get("record_type") == "FACULTY")
+    faculty = sum(1 for r in active if r.get("record_type") in {"MENTOR", "FACULTY"})
     departments = sorted({str(r.get("department")) for r in active if r.get("department")})
     classes = sorted({str(r.get("class_name")) for r in active if r.get("class_name")})
     sections = sorted({str(r.get("section")) for r in active if r.get("section")})
@@ -1063,7 +1111,7 @@ def _build_summary_breakdown(preview_rows: list[dict]) -> dict:
                 "total": 0,
             },
         )
-        if r.get("record_type") == "FACULTY":
+        if r.get("record_type") in {"MENTOR", "FACULTY"}:
             b["faculty"] += 1
         else:
             b["students"] += 1
@@ -1162,10 +1210,10 @@ def _evaluate_row(
         sp = ctx["profiles_by_roll"][(roll_no.lower(), dept.id)]
         matched_user = db.get(User, sp.user_id)
         match_reasons.append("Same Roll Number in department")
-    elif attrs["record_type"] == "FACULTY" and erp_id and erp_id.lower() in ctx["profiles_by_faculty_code"]:
+    elif attrs["record_type"] in {"MENTOR", "FACULTY"} and erp_id and erp_id.lower() in ctx["profiles_by_faculty_code"]:
         fp = ctx["profiles_by_faculty_code"][erp_id.lower()]
         matched_user = db.get(User, fp.user_id)
-        match_reasons.append("Same Faculty / Employee ID")
+        match_reasons.append("Same Mentor / Employee ID")
     elif full_name.lower() in ctx["users_by_name"]:
         incoming_phone = (attrs["phone"] or "").strip()
         for candidate_u in ctx["users_by_name"][full_name.lower()]:
@@ -1271,7 +1319,7 @@ def _ensure_org_records(
 
 @router.post("/imports/preview", response_model=UploadBatchDetailOut, status_code=status.HTTP_201_CREATED)
 async def preview_erp_import(
-    import_type: str = Form("STUDENT", pattern="^(STUDENT|FACULTY|MIXED)$"),
+    import_type: str = Form("STUDENT", pattern="^(STUDENT|MENTOR|FACULTY|MIXED)$"),
     academic_year_id: uuid.UUID | None = Form(default=None),
     column_mapping_json: str | None = Form(default=None),
     target_department: str | None = Form(default=None),
@@ -1329,6 +1377,7 @@ async def preview_erp_import(
     if not rows:
         raise HTTPException(status_code=400, detail="ERP file contains no data rows.")
 
+    import_type = "MENTOR" if import_type == "FACULTY" else import_type
     ctx = _build_lookup_context(db)
     batch = UploadBatch(
         uploaded_by=current_user.id,
@@ -1591,7 +1640,7 @@ def update_preview_row(
         "semester": target.get("semester") or "",
         "section": target.get("section") or "",
         "phone": target.get("phone") or "",
-        "role": target.get("role") or target.get("record_type") or ("FACULTY" if batch.import_type == "FACULTY" else "STUDENT"),
+        "role": target.get("role") or target.get("record_type") or ("MENTOR" if batch.import_type in {"MENTOR", "FACULTY"} else "STUDENT"),
         "designation": target.get("designation") or "",
         "max_groups": target.get("max_groups") or 4,
         "admission_status": target.get("admission_status") or "REGULAR",
@@ -2149,6 +2198,87 @@ def resolve_duplicate_candidate(
     return out
 
 
+def _ensure_faculty_role(
+    db: Session,
+    user: User,
+    dept_id: uuid.UUID | None,
+    academic_year_id: uuid.UUID | None = None,
+) -> None:
+    """Guarantee every faculty/HOD/coordinator import is active in guide preferences & allocations."""
+    fac_role = _get_role_or_400(db, "MENTOR")
+    # Reuse any matching (user_id, role_id, dept_id) row first to satisfy UniqueConstraint
+    same_dept_row = db.scalar(
+        select(UserRoleAssignment).where(
+            UserRoleAssignment.user_id == user.id,
+            UserRoleAssignment.role_id == fac_role.id,
+            UserRoleAssignment.department_id == dept_id,
+        )
+    )
+    if same_dept_row:
+        same_dept_row.valid_to = None
+        if academic_year_id and not same_dept_row.academic_year_id:
+            same_dept_row.academic_year_id = academic_year_id
+        return
+    existing = db.scalar(
+        select(UserRoleAssignment).where(
+            UserRoleAssignment.user_id == user.id,
+            UserRoleAssignment.role_id == fac_role.id,
+            UserRoleAssignment.valid_to.is_(None),
+        )
+    )
+    if not existing:
+        has_primary = bool(
+            db.scalar(
+                select(UserRoleAssignment.id).where(
+                    UserRoleAssignment.user_id == user.id,
+                    UserRoleAssignment.is_primary.is_(True),
+                    UserRoleAssignment.valid_to.is_(None),
+                )
+            )
+        )
+        db.add(
+            UserRoleAssignment(
+                user_id=user.id,
+                role_id=fac_role.id,
+                department_id=dept_id,
+                academic_year_id=academic_year_id,
+                is_primary=not has_primary,
+            )
+        )
+    elif dept_id is not None and existing.department_id != dept_id:
+        existing.department_id = dept_id
+
+
+def _sync_user_department_roles(
+    db: Session,
+    user: User,
+    dept_id: uuid.UUID | None,
+) -> None:
+    if dept_id is None:
+        return
+    assignments = list(
+        db.scalars(
+            select(UserRoleAssignment).where(
+                UserRoleAssignment.user_id == user.id,
+                UserRoleAssignment.valid_to.is_(None),
+            )
+        ).all()
+    )
+    for ra in assignments:
+        if ra.department_id == dept_id:
+            continue
+        conflict = db.scalar(
+            select(UserRoleAssignment.id).where(
+                UserRoleAssignment.user_id == user.id,
+                UserRoleAssignment.role_id == ra.role_id,
+                UserRoleAssignment.department_id == dept_id,
+                UserRoleAssignment.id != ra.id,
+            )
+        )
+        if not conflict:
+            ra.department_id = dept_id
+
+
 @router.post("/imports/batches/{batch_id}/confirm", response_model=UploadBatchOut)
 def confirm_erp_import(
     batch_id: uuid.UUID,
@@ -2174,9 +2304,12 @@ def confirm_erp_import(
         if not email or db.scalar(select(User).where(User.email == email)):
             failed += 1
             continue
-        rec_type = str(item.get("record_type") or ("FACULTY" if batch.import_type == "FACULTY" else "STUDENT")).upper()
+        raw_rec_type = str(item.get("record_type") or ("MENTOR" if batch.import_type in {"MENTOR", "FACULTY"} else "STUDENT")).upper()
+        rec_type = "MENTOR" if raw_rec_type == "FACULTY" else raw_rec_type
         role_name = str(item.get("role") or rec_type).upper()
-        if role_name not in {"STUDENT", "FACULTY", "HOD", "COORDINATOR"}:
+        if role_name == "FACULTY":
+            role_name = "MENTOR"
+        if role_name not in {"STUDENT", "MENTOR", "HOD", "COORDINATOR"}:
             role_name = rec_type
         role = _get_role_or_400(db, role_name)
 
@@ -2206,6 +2339,7 @@ def confirm_erp_import(
         db.flush()
         _issue_password_setup_link(db, user)
         db.add(UserRoleAssignment(user_id=user.id, role_id=role.id, department_id=resolved_dept_id, academic_year_id=batch.academic_year_id, is_primary=True))
+        db.flush()
         if rec_type == "STUDENT":
             db.add(
                 StudentProfile(
@@ -2221,6 +2355,7 @@ def confirm_erp_import(
                 )
             )
         else:
+            _ensure_faculty_role(db, user, resolved_dept_id, batch.academic_year_id)
             db.add(
                 FacultyProfile(
                     user_id=user.id,
@@ -2235,7 +2370,8 @@ def confirm_erp_import(
     dups = list(db.scalars(select(DuplicateCandidate).where(DuplicateCandidate.batch_id == batch.id)).all())
     for cand in dups:
         data = cand.incoming_data or {}
-        rec_type = str(data.get("record_type") or ("FACULTY" if batch.import_type == "FACULTY" else "STUDENT")).upper()
+        raw_rec_type = str(data.get("record_type") or ("MENTOR" if batch.import_type in {"MENTOR", "FACULTY"} else "STUDENT")).upper()
+        rec_type = "MENTOR" if raw_rec_type == "FACULTY" else raw_rec_type
         dept_id = uuid.UUID(data["department_id"]) if data.get("department_id") else None
         if cand.resolution_status == "MERGED" and cand.existing_user_id:
             ex = db.get(User, cand.existing_user_id)
@@ -2256,6 +2392,7 @@ def confirm_erp_import(
                     ex.phone = data["phone"]
                 if resolved_dept_id:
                     ex.department_id = resolved_dept_id
+                    _sync_user_department_roles(db, ex, resolved_dept_id)
                 if rec_type == "STUDENT":
                     sp = db.scalar(select(StudentProfile).where(StudentProfile.user_id == ex.id))
                     if sp:
@@ -2269,19 +2406,45 @@ def confirm_erp_import(
                             sp.semester = _normalize_semester(data["semester"])
                         if data.get("section"):
                             sp.section = _normalize_section(data["section"])
+                    else:
+                        db.add(
+                            StudentProfile(
+                                user_id=ex.id,
+                                roll_number=data.get("roll_number") or f"ERP-{str(ex.id)[:8]}",
+                                department_id=resolved_dept_id,
+                                batch_id=resolved_batch_id,
+                                class_name=_normalize_class_name(data.get("class_name")),
+                                semester=_normalize_semester(data.get("semester")),
+                                section=_normalize_section(data.get("section")),
+                                erp_id=data.get("erp_id") or None,
+                                admission_status=data.get("admission_status") or "REGULAR",
+                            )
+                        )
                 else:
+                    _ensure_faculty_role(db, ex, resolved_dept_id, batch.academic_year_id)
                     fp = db.scalar(select(FacultyProfile).where(FacultyProfile.user_id == ex.id))
                     if fp:
                         if data.get("designation"):
                             fp.designation = data["designation"]
                         if data.get("erp_id"):
                             fp.faculty_code = data["erp_id"]
+                    else:
+                        db.add(
+                            FacultyProfile(
+                                user_id=ex.id,
+                                faculty_code=data.get("erp_id") or None,
+                                designation=data.get("designation") or "Assistant Professor",
+                                max_groups=int(data.get("max_groups") or 4) if str(data.get("max_groups") or "").isdigit() else 4,
+                            )
+                        )
                 updated += 1
         elif cand.resolution_status == "CREATED_NEW":
             email = str(data.get("email") or "").lower()
             if email and not db.scalar(select(User).where(User.email == email)):
                 role_name = str(data.get("role") or rec_type).upper()
-                if role_name not in {"STUDENT", "FACULTY", "HOD", "COORDINATOR"}:
+                if role_name == "FACULTY":
+                    role_name = "MENTOR"
+                if role_name not in {"STUDENT", "MENTOR", "HOD", "COORDINATOR"}:
                     role_name = rec_type
                 role = _get_role_or_400(db, role_name)
                 resolved_dept_id, resolved_batch_id = _ensure_org_records(
@@ -2307,6 +2470,7 @@ def confirm_erp_import(
                 db.flush()
                 _issue_password_setup_link(db, u)
                 db.add(UserRoleAssignment(user_id=u.id, role_id=role.id, department_id=resolved_dept_id, academic_year_id=batch.academic_year_id, is_primary=True))
+                db.flush()
                 if rec_type == "STUDENT":
                     db.add(
                         StudentProfile(
@@ -2322,6 +2486,7 @@ def confirm_erp_import(
                         )
                     )
                 else:
+                    _ensure_faculty_role(db, u, resolved_dept_id, batch.academic_year_id)
                     db.add(
                         FacultyProfile(
                             user_id=u.id,
@@ -2510,8 +2675,8 @@ def list_directory_users(
         )
         # Focus directory on students and faculty/academic staff
         if role and role.upper() != "ALL":
-            if role.upper() == "FACULTY":
-                if not any(r in {"FACULTY", "HOD", "COORDINATOR", "MENTOR"} for r in roles):
+            if role.upper() == "MENTOR":
+                if not any(r in {"MENTOR", "HOD", "COORDINATOR"} for r in roles):
                     continue
             elif role.upper() not in roles:
                 continue
@@ -2675,6 +2840,7 @@ def update_directory_user(
             created_counters=created_org,
         )
         target.department_id = resolved_dept_id
+        _sync_user_department_roles(db, target, resolved_dept_id)
     elif norm_class or norm_sem or norm_sec:
         resolved_dept_id, resolved_batch_id = _ensure_org_records(
             db,
@@ -2720,7 +2886,7 @@ def update_directory_user(
             sp.section = norm_sec
         if payload.admission_status is not None and payload.admission_status.strip():
             sp.admission_status = payload.admission_status.strip().upper()
-    if target.faculty_profile or primary_role in {"FACULTY", "HOD", "COORDINATOR"}:
+    if target.faculty_profile or primary_role in {"MENTOR", "HOD", "COORDINATOR"}:
         fp = target.faculty_profile
         if not fp:
             fp = FacultyProfile(user_id=target.id)

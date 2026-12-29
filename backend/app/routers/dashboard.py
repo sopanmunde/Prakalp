@@ -31,7 +31,7 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
         visible_groups = list(all_groups)
     elif caller_role_set & {"HOD", "COORDINATOR"}:
         visible_groups = [g for g in all_groups if g.department_id in scoped_ids]
-    elif "FACULTY" in caller_role_set:
+    elif "MENTOR" in caller_role_set:
         visible_groups = [g for g in all_groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible_groups = [g for g in all_groups if user_belongs_to_group(current_user, g)]
@@ -57,7 +57,7 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
         pending_approvals = sum(1 for u in all_users if u.status == UserStatus.PENDING)
         for u in all_users:
             names = [r.role.name for r in _filter_active_role_assignments(list(u.role_assignments)) if r.role]
-            if "FACULTY" in names and u.status == UserStatus.ACTIVE:
+            if "MENTOR" in names and u.status == UserStatus.ACTIVE:
                 mentors.append(u)
     else:
         pending_approvals = status_counts.get(ProjectStatus.SUBMITTED.value, 0) + status_counts.get(ProjectStatus.UNDER_GUIDE_REVIEW.value, 0)

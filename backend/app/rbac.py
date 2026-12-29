@@ -7,7 +7,7 @@ ROLE_NAMES: tuple[str, ...] = (
     "PRINCIPAL",
     "HOD",
     "COORDINATOR",
-    "FACULTY",
+    "MENTOR",
     "STUDENT",
 )
 
@@ -166,7 +166,7 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "dashboard.read",
         "queries.read",
     ),
-    "FACULTY": (
+    "MENTOR": (
         "departments.read",
         "academic_years.read",
         "batches.read",

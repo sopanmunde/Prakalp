@@ -14,7 +14,7 @@ const STAGES = [
   "Coordinator Verification",
   "Proposal Selection",
   "Guide Assignment",
-  "Faculty Review",
+  "Mentor Review",
   "HOD Final Approval",
 ];
 

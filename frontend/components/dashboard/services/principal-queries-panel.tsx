@@ -112,7 +112,7 @@ export function PrincipalQueriesPanel({
               Send Principal Remark or Information Query
             </CardTitle>
             <CardDescription className="text-xs">
-              Request updates or clarification from Coordinators, HODs, or Faculty without modifying academic approvals.
+              Request updates or clarification from Coordinators, HODs, or Mentors without modifying academic approvals.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-5">
@@ -147,7 +147,7 @@ export function PrincipalQueriesPanel({
                 <FieldLabel>Remark / Query</FieldLabel>
                 <Textarea
                   rows={3}
-                  placeholder="Write your query or observation for the department Coordinator / Faculty..."
+                  placeholder="Write your query or observation for the department Coordinator / Mentor..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />

@@ -15,7 +15,7 @@ def test_workspace_overview_all_six_roles(client: TestClient) -> None:
         ("principal@prakalp.edu", "PRINCIPAL"),
         ("hod.cse@prakalp.edu", "HOD"),
         ("coordinator.cse@prakalp.edu", "COORDINATOR"),
-        ("faculty@prakalp.edu", "FACULTY"),
+        ("faculty@prakalp.edu", "MENTOR"),
         ("student@prakalp.edu", "STUDENT"),
     ]
     for email, expected_role in role_accounts:

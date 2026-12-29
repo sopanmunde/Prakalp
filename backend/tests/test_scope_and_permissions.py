@@ -75,4 +75,4 @@ def test_multi_role_coordinator_receives_union_of_roles(client: TestClient) -> N
     assert response.status_code == 200
     user = response.json()["user"]
     assert user["primary_role"] == "COORDINATOR"
-    assert {"COORDINATOR", "FACULTY"}.issubset(set(user["roles"]))
+    assert {"COORDINATOR", "MENTOR"}.issubset(set(user["roles"]))

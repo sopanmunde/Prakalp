@@ -120,7 +120,7 @@ function HodDashboardInner() {
           workspaceApi.overview(),
           apiFetch<ProjectDto[]>("/projects?limit=100"),
           apiFetch<GroupDto[]>("/groups?limit=100"),
-          apiFetch<UserDto[]>("/admin/users?role=FACULTY&limit=100"),
+          apiFetch<UserDto[]>("/admin/users?role=MENTOR&limit=100"),
           workspaceApi.listCoordinators(),
           workspaceApi.listReviews(),
           workspaceApi.listMarks(),

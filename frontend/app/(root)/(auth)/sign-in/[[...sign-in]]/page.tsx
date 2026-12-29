@@ -52,7 +52,7 @@ const DEMO_ACCOUNTS = [
   { label: "Principal", email: "principal@prakalp.edu", badge: "Institution" },
   { label: "HOD", email: "hod.cse@prakalp.edu", badge: "Department" },
   { label: "Coordinator", email: "coordinator.cse@prakalp.edu", badge: "Operations" },
-  { label: "Faculty / Mentor", email: "faculty@prakalp.edu", badge: "Reviews" },
+  { label: "Mentor", email: "faculty@prakalp.edu", badge: "Reviews" },
   { label: "Student", email: "student@prakalp.edu", badge: "Alpha Group" },
 ] as const;
 
@@ -136,7 +136,7 @@ function SignInContent() {
             </CardTitle>
             <CardDescription>
               Access your role-governed workspace (Admin, Principal,
-              Faculty/Mentor, or Student Group).
+              Mentor, or Student Group).
             </CardDescription>
           </CardHeader>
 
@@ -162,7 +162,7 @@ function SignInContent() {
                       <div key={r} className="flex items-center space-x-2 rounded-md border bg-background px-3 py-2">
                         <RadioGroupItem value={r} id={`pick-${r}`} />
                         <Label htmlFor={`pick-${r}`} className="flex-1 cursor-pointer text-sm font-medium">
-                          {r === "COORDINATOR" ? "Coordinator (Department & Batch)" : r === "FACULTY" ? "Faculty / Project Guide" : r}
+                          {r === "COORDINATOR" ? "Coordinator (Department & Batch)" : r === "MENTOR" ? "Mentor / Project Guide" : r}
                         </Label>
                       </div>
                     ))}
@@ -226,7 +226,7 @@ function SignInContent() {
                       <SelectItem value="PRINCIPAL">Principal</SelectItem>
                       <SelectItem value="HOD">HOD</SelectItem>
                       <SelectItem value="COORDINATOR">Coordinator</SelectItem>
-                      <SelectItem value="FACULTY">Faculty/Mentor</SelectItem>
+                      <SelectItem value="MENTOR">Mentor</SelectItem>
                       <SelectItem value="STUDENT">Student</SelectItem>
                     </SelectContent>
                   </Select>

@@ -70,12 +70,12 @@ def test_hod_group_size_and_public_connect_consent(client: TestClient):
     assert gs.json()["min_group_size"] == 2
     assert gs.json()["max_group_size"] == 4
 
-    # Dual-role login choice check when a user has both FACULTY and COORDINATOR
+    # Dual-role login choice check when a user has both MENTOR and COORDINATOR
     coord_login = client.post(
         "/api/v1/auth/login",
         json={"email": "coordinator.cse@prakalp.edu", "password": "Password123!", "require_role_choice": True},
     )
-    # Seeded coordinator has COORDINATOR (+ possibly FACULTY); either 200 or 409 ROLE_SELECTION_REQUIRED is valid
+    # Seeded coordinator has COORDINATOR (+ possibly MENTOR); either 200 or 409 ROLE_SELECTION_REQUIRED is valid
     assert coord_login.status_code in (200, 409), coord_login.text
 
     # Admin login succeeds directly without OTP challenge

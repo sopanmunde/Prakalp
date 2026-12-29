@@ -76,7 +76,7 @@ import {
 } from "@/lib/backend-client";
 import { getMenuConfigForPath } from "@/lib/role-menus";
 
-const FACULTY_CFG = getMenuConfigForPath("/dashboard/mentor", "FACULTY");
+const MENTOR_CFG = getMenuConfigForPath("/dashboard/mentor", "MENTOR");
 
 type ReviewQueueItem =
   | {
@@ -156,7 +156,7 @@ function FacultyDashboardInner() {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to load Faculty dashboard."
+          : "Failed to load Mentor dashboard."
       );
     } finally {
       setLoading(false);
@@ -279,18 +279,18 @@ function FacultyDashboardInner() {
   if (error) {
     return (
       <ErrorState
-        title="Could not load Faculty Dashboard"
+        title="Could not load Mentor Dashboard"
         description={error}
         onRetry={() => loadData()}
       />
     );
   }
 
-  const roles = session?.user?.roles ?? ["FACULTY"];
+  const roles = session?.user?.roles ?? ["MENTOR"];
 
   return (
     <RolePageShell
-      config={FACULTY_CFG}
+      config={MENTOR_CFG}
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
@@ -299,7 +299,7 @@ function FacultyDashboardInner() {
         <div className="space-y-4">
           <AdmincnOverviewGrid
             {...buildAdmincnOverviewProps({
-              roleLabel: "Faculty",
+              roleLabel: "Mentor",
               overview,
               groups: myGroups,
               projects: myProjects,

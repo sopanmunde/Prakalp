@@ -47,7 +47,7 @@ function SignUpContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "staff" ? "staff" : "student";
   const initialStaffRole =
-    searchParams.get("role") === "PRINCIPAL" ? "PRINCIPAL" : "FACULTY";
+    searchParams.get("role") === "PRINCIPAL" ? "PRINCIPAL" : "MENTOR";
 
   const [activeTab, setActiveTab] = useState<"student" | "staff">(initialTab);
   const [loading, setLoading] = useState(false);
@@ -71,7 +71,7 @@ function SignUpContent() {
   const [joinCode, setJoinCode] = useState("");
 
   // Staff access request state
-  const [staffRole, setStaffRole] = useState<"FACULTY" | "PRINCIPAL">(
+  const [staffRole, setStaffRole] = useState<"MENTOR" | "PRINCIPAL">(
     initialStaffRole
   );
   const [staffName, setStaffName] = useState("");
@@ -210,7 +210,7 @@ function SignUpContent() {
 
       setPendingSuccess(
         `Request submitted for ${data.email ?? staffEmail}. An Administrator must approve your ${
-          staffRole === "PRINCIPAL" ? "Principal" : "Faculty / Mentor"
+          staffRole === "PRINCIPAL" ? "Principal" : "Mentor"
         } role before you can sign in.`
       );
       setLoading(false);
@@ -227,7 +227,7 @@ function SignUpContent() {
           <CardTitle className="text-2xl font-bold">Join Prakalp</CardTitle>
           <CardDescription>
             Students can register and form project groups immediately.
-            Faculty/Mentor and Principal accounts require Admin verification.
+            Mentor and Principal accounts require Admin verification.
           </CardDescription>
         </CardHeader>
 
@@ -262,7 +262,7 @@ function SignUpContent() {
               </TabsTrigger>
               <TabsTrigger value="staff">
                 <ShieldPlus className="mr-2 size-4" />
-                Faculty / Principal
+                Mentor / Principal
               </TabsTrigger>
             </TabsList>
 
@@ -442,15 +442,15 @@ function SignUpContent() {
                       <Select
                         value={staffRole}
                         onValueChange={(val) =>
-                          setStaffRole(val as "FACULTY" | "PRINCIPAL")
+                          setStaffRole(val as "MENTOR" | "PRINCIPAL")
                         }
                       >
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="FACULTY">
-                            Faculty / Mentor
+                          <SelectItem value="MENTOR">
+                            Mentor
                           </SelectItem>
                           <SelectItem value="PRINCIPAL">Principal</SelectItem>
                         </SelectContent>

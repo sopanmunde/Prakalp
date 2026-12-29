@@ -122,7 +122,7 @@ def _assert_project_read_access(db: Session, user: User, project: Project) -> No
             scoped_ids = get_scoped_department_ids(db, user)
             if scoped_ids is None or (project.group.department_id in scoped_ids):
                 return
-        if user_has_role(db, user, "FACULTY") and any(a.faculty_id == user.id for a in project.group.guide_allocations):
+        if user_has_role(db, user, "MENTOR") and any(a.faculty_id == user.id for a in project.group.guide_allocations):
             return
         if user_has_role(db, user, "STUDENT") and user_belongs_to_group(user, project.group):
             return
@@ -200,7 +200,7 @@ def list_projects(status: str | None = None, q: str | None = None, limit: int = 
         visible = projects
     elif user_has_role(db, current_user, "HOD", "COORDINATOR"):
         visible = [p for p in projects if p.group and p.group.department_id in scoped_ids]
-    elif user_has_role(db, current_user, "FACULTY"):
+    elif user_has_role(db, current_user, "MENTOR"):
         visible = [p for p in projects if p.group and any(a.faculty_id == current_user.id for a in p.group.guide_allocations)]
     else:
         visible = [p for p in projects if p.group and user_belongs_to_group(current_user, p.group)]
@@ -526,7 +526,7 @@ def request_or_approve_public_visibility(
         project.visibility = "PUBLIC"
         audit_action = "PUBLIC_VISIBILITY_HOD_APPROVED"
     else:
-        if not (user_has_role(db, current_user, "HOD", "FACULTY") and project.group):
+        if not (user_has_role(db, current_user, "HOD", "MENTOR") and project.group):
             raise HTTPException(status_code=403, detail="Only Guide or HOD can reject public showcase request.")
         project.public_request_status = "REJECTED"
         audit_action = "PUBLIC_VISIBILITY_REJECTED"

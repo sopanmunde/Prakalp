@@ -12,7 +12,7 @@ def test_coordinator_assigns_guide_and_hod_approves(client: TestClient):
     assert groups.status_code == 200
     group_id = groups.json()[0]["id"]
 
-    users = client.get("/api/v1/admin/users?role=FACULTY", headers=admin)
+    users = client.get("/api/v1/admin/users?role=MENTOR", headers=admin)
     assert users.status_code == 200
     faculty_id = next(u["id"] for u in users.json() if u["email"] == "faculty@prakalp.edu")
 

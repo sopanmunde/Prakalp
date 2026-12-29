@@ -732,7 +732,7 @@ export interface UploadErrorFixPayload {
 }
 
 export interface DirectoryUserCreatePayload {
-  role: "STUDENT" | "FACULTY";
+  role: "STUDENT" | "MENTOR";
   full_name: string;
   email: string;
   phone?: string;
@@ -773,7 +773,7 @@ export interface BulkErrorActionPayload {
 
 export interface UploadBatchDto {
   id: string;
-  import_type: "STUDENT" | "FACULTY" | "MIXED";
+  import_type: "STUDENT" | "MENTOR" | "FACULTY" | "MIXED";
   file_name: string;
   academic_year_id?: string | null;
   status: string;

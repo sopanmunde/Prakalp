@@ -47,7 +47,7 @@ class RequestElevatedAccountRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
-    requested_role: str = Field(pattern="^(FACULTY|PRINCIPAL|HOD|COORDINATOR)$")
+    requested_role: str = Field(pattern="^(MENTOR|PRINCIPAL|HOD|COORDINATOR)$")
     department_id: uuid.UUID | None = None
     phone: str | None = Field(default=None, max_length=32)
 
@@ -469,7 +469,7 @@ class DirectoryUserUpdateRequest(BaseModel):
 
 
 class DirectoryUserCreateRequest(BaseModel):
-    role: Literal["STUDENT", "FACULTY"] = "STUDENT"
+    role: Literal["STUDENT", "MENTOR"] = "STUDENT"
     full_name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=5, max_length=255)
     phone: str | None = Field(default=None, max_length=32)

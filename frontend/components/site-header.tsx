@@ -22,7 +22,7 @@ import { getRoleHome, ROLE_LABELS } from "@/lib/rbac";
 const ROUTE_TITLES: Record<string, string> = {
   "/dashboard/admin": "Admin Control Center",
   "/dashboard/principal": "Principal Institution Overview",
-  "/dashboard/mentor": "Faculty / Mentor Review Queue",
+  "/dashboard/mentor": "Mentor Review Queue",
   "/dashboard/student": "Student Group Workspace",
   "/appform": "Project Idea & Group Submission",
   "/settings": "Account & Security Settings",

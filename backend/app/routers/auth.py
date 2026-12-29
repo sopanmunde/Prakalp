@@ -187,7 +187,7 @@ def register_student(payload: RegisterStudentRequest, db: Session = Depends(get_
 
 @router.post("/request-access", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 def request_elevated_access(payload: RequestElevatedAccountRequest, db: Session = Depends(get_db)) -> UserPublic:
-    if payload.requested_role not in {"FACULTY", "PRINCIPAL", "HOD", "COORDINATOR"}:
+    if payload.requested_role not in {"MENTOR", "PRINCIPAL", "HOD", "COORDINATOR"}:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Requested role is not allowed for self-service.")
     normalized_email = payload.email.lower().strip()
     if db.scalar(select(User).where(User.email == normalized_email)):

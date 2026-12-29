@@ -91,10 +91,10 @@ const DEPT_CLASS_STUDENT_TEMPLATE =
   "Aarav Sharma,aarav.batch@prakalp.edu,CSE-2026-501,A,ERP-5001,9876543210,REGULAR\n" +
   "Diya Verma,diya.batch@prakalp.edu,CSE-2026-502,A,ERP-5002,9876543211,REGULAR\n";
 
-const FACULTY_TEMPLATE =
-  "full_name,email,department,erp_id,designation,phone,max_groups\n" +
-  "Dr. Priya Nair,priya.nair@prakalp.edu,CSE,FAC-201,Associate Professor,9876500001,4\n" +
-  "Prof. Rahul Deshmukh,rahul.d@prakalp.edu,ECE,FAC-202,Assistant Professor,9876500002,4\n";
+const MENTOR_TEMPLATE =
+  "full_name,email,erp_id,designation,phone,max_groups\n" +
+  "Dr. Priya Nair,priya.nair@prakalp.edu,FAC-201,Associate Professor,9876500001,4\n" +
+  "Prof. Rahul Deshmukh,rahul.d@prakalp.edu,FAC-202,Assistant Professor,9876500002,4\n";
 
 function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
@@ -106,7 +106,7 @@ function downloadCsv(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-type UploadMode = "STUDENT_ALL" | "STUDENT_DEPT" | "FACULTY";
+type UploadMode = "STUDENT_ALL" | "STUDENT_DEPT" | "MENTOR";
 type SortPreset = "dept-class" | "class-dept" | "semester" | "name" | "roll";
 type PreviewSortKey =
   | "row_number"
@@ -149,7 +149,7 @@ export function ErpImportWorkflowPanel({
   const [directoryRefresh, setDirectoryRefresh] = useState(0);
   const [inspectedFromHistory, setInspectedFromHistory] = useState(false);
   const [addUserOpen, setAddUserOpen] = useState(false);
-  const [addUserRole, setAddUserRole] = useState<"STUDENT" | "FACULTY">("STUDENT");
+  const [addUserRole, setAddUserRole] = useState<"STUDENT" | "MENTOR">("STUDENT");
 
   const [activeBatch, setActiveBatch] = useState<UploadBatchDetailDto | null>(null);
   const [batches, setBatches] = useState<UploadBatchDto[]>([]);
@@ -227,7 +227,7 @@ export function ErpImportWorkflowPanel({
     setUploading(true);
     try {
       const form = new FormData();
-      const apiType = uploadMode === "FACULTY" ? "FACULTY" : "STUDENT";
+      const apiType = uploadMode === "MENTOR" ? "MENTOR" : "STUDENT";
       form.append("import_type", apiType);
       if (academicYearId !== "NONE") {
         form.append("academic_year_id", academicYearId);
@@ -274,7 +274,7 @@ export function ErpImportWorkflowPanel({
       semester: String(r.semester ?? ""),
       section: String(r.section ?? ""),
       phone: String(r.phone ?? ""),
-      role: String(r.role ?? (activeBatch?.import_type === "FACULTY" ? "FACULTY" : "STUDENT")),
+      role: String(r.role ?? (activeBatch?.import_type === "MENTOR" || activeBatch?.import_type === "FACULTY" ? "MENTOR" : "STUDENT")),
       designation: String(r.designation ?? ""),
     });
   }
@@ -346,7 +346,7 @@ export function ErpImportWorkflowPanel({
     try {
       const done = await cpmsApi.confirmImportBatch(activeBatch.id);
       toast.success(
-        `Import completed: ${done.inserted_rows} inserted, ${done.updated_rows} updated.`
+        `Import completed: ${done.inserted_rows} inserted, ${done.updated_rows} updated — now synced to Faculty Preferences, Guide Allocations & Student Groups.`
       );
       const refreshed = await cpmsApi.getImportBatch(activeBatch.id);
       setActiveBatch(refreshed);
@@ -383,7 +383,7 @@ export function ErpImportWorkflowPanel({
 
   const breakdown = activeBatch?.summary_breakdown ?? null;
   const previewRows = useMemo(() => activeBatch?.preview_rows ?? [], [activeBatch]);
-  const isStudentBatch = (activeBatch?.import_type ?? (uploadMode === "FACULTY" ? "FACULTY" : "STUDENT")) !== "FACULTY";
+  const isStudentBatch = (activeBatch?.import_type ?? (uploadMode === "MENTOR" ? "MENTOR" : "STUDENT")) !== "MENTOR" && activeBatch?.import_type !== "FACULTY";
   const isCompleted = activeBatch?.status === "COMPLETED";
 
   const filterOptions = useMemo(() => {
@@ -511,7 +511,7 @@ export function ErpImportWorkflowPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList>
           <TabsTrigger value="import">Import Studio &amp; History</TabsTrigger>
-          <TabsTrigger value="directory">Existing Students &amp; Faculty</TabsTrigger>
+          <TabsTrigger value="directory">Existing Students &amp; Mentors</TabsTrigger>
         </TabsList>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -531,12 +531,12 @@ export function ErpImportWorkflowPanel({
             variant="outline"
             size="sm"
             onClick={() => {
-              setAddUserRole("FACULTY");
+              setAddUserRole("MENTOR");
               setAddUserOpen(true);
             }}
           >
             <UserPlus className="mr-1.5 size-3.5" />
-            Add Faculty
+            Add Mentor
           </Button>
           <Badge variant="secondary" className="rounded-full text-xs tabular-nums">
             {batches.length} saved batch{batches.length === 1 ? "" : "es"}
@@ -552,10 +552,10 @@ export function ErpImportWorkflowPanel({
               <div className="space-y-0.5">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
                   <FileSpreadsheet className="size-4 text-primary" />
-                  ERP Bulk Import — Students &amp; Faculty
+                  ERP Bulk Import — Students &amp; Mentors
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Upload <strong>Students</strong> (multiple departments, classes, semesters, and sections in one file) separately from <strong>Faculty</strong> records. Ready for consecutive uploads anytime.
+                  Upload <strong>Students</strong> (all departments or a specific dept &amp; class) separately from <strong>Mentors</strong>. Mentors can be uploaded without a department—assign Department, Designation, Max Groups, or HOD / Principal role afterward in Existing Students &amp; Mentors. HOD appoints Coordinators; Coordinator assigns Mentors to student groups.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -581,10 +581,10 @@ export function ErpImportWorkflowPanel({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => downloadCsv("erp_faculty_template.csv", FACULTY_TEMPLATE)}
+                  onClick={() => downloadCsv("erp_mentor_template.csv", MENTOR_TEMPLATE)}
                 >
                   <Download className="mr-1.5 size-3.5" />
-                  Faculty CSV
+                  Mentor CSV
                 </Button>
               </div>
             </CardHeader>
@@ -603,7 +603,7 @@ export function ErpImportWorkflowPanel({
                       <SelectContent>
                         <SelectItem value="STUDENT_ALL">Students — All Departments</SelectItem>
                         <SelectItem value="STUDENT_DEPT">Students — Specific Dept &amp; Class</SelectItem>
-                        <SelectItem value="FACULTY">Faculty Records</SelectItem>
+                        <SelectItem value="MENTOR">Mentor Records</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>
@@ -724,8 +724,8 @@ export function ErpImportWorkflowPanel({
                   <Badge variant="outline" className="rounded-full text-[11px]">
                     {activeBatch.import_type === "STUDENT"
                       ? "STUDENTS"
-                      : activeBatch.import_type === "FACULTY"
-                        ? "FACULTY"
+                      : activeBatch.import_type === "MENTOR" || activeBatch.import_type === "FACULTY"
+                        ? "MENTOR"
                         : activeBatch.import_type}
                   </Badge>
                   <StatusBadge status={activeBatch.status} />

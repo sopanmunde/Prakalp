@@ -22,7 +22,7 @@ def test_admin_can_create_department_year_batch_and_bulk_import(client: TestClie
     assert batch.status_code == 201, batch.text
     assert batch.json()["name"] == "IT-A"
 
-    csv_content = "email,full_name,password,role,status,roll_number\nbulk1@prakalp.edu,Bulk One,Password123!,STUDENT,ACTIVE,IT001\nbulk2@prakalp.edu,Bulk Two,Password123!,FACULTY,ACTIVE,\n"
+    csv_content = "email,full_name,password,role,status,roll_number\nbulk1@prakalp.edu,Bulk One,Password123!,STUDENT,ACTIVE,IT001\nbulk2@prakalp.edu,Bulk Two,Password123!,MENTOR,ACTIVE,\n"
     imported = client.post("/api/v1/admin/users/bulk-import", json={"csv_text": csv_content}, headers=admin_headers)
     assert imported.status_code == 200, imported.text
     data = imported.json()

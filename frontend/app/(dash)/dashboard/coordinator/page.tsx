@@ -80,9 +80,9 @@ function CoordinatorDashboardInner() {
     try {
       const [ov, grps, projs, fac, guides, revs, mrks, anns] = await Promise.all([
         workspaceApi.overview(),
-        apiFetch<GroupDto[]>("/groups?limit=100"),
-        apiFetch<ProjectDto[]>("/projects?limit=100"),
-        apiFetch<UserDto[]>("/admin/users?role=FACULTY&limit=100"),
+        apiFetch<GroupDto[]>("/groups?limit=200"),
+        apiFetch<ProjectDto[]>("/projects?limit=200"),
+        apiFetch<UserDto[]>("/admin/users?role=MENTOR&limit=200"),
         registrationApi.listFacultyGuides().catch(() => [] as FacultyGuideDto[]),
         workspaceApi.listReviews(),
         workspaceApi.listMarks(),
