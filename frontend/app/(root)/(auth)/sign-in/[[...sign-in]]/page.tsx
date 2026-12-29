@@ -41,11 +41,14 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
-import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+
+const SHOW_DEMO_ACCOUNTS =
+  process.env.NODE_ENV === "development" ||
+  process.env.NEXT_PUBLIC_APP_ENV === "development";
 
 const DEMO_ACCOUNTS = [
   { label: "Admin", email: "admin@prakalp.edu", badge: "Full RBAC" },
@@ -116,14 +119,14 @@ function SignInContent() {
 
   function applyDemoAccount(demoEmail: string) {
     setEmail(demoEmail);
-    setPassword("Password123!");
+    setPassword(process.env.NEXT_PUBLIC_DEV_DEMO_PASSWORD ?? "");
     setError(null);
   }
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl items-center justify-center px-4 py-10">
-      <div className="grid w-full gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3 shadow-lg">
+      <div className={`grid w-full gap-6 ${SHOW_DEMO_ACCOUNTS ? "lg:grid-cols-5" : "max-w-lg"}`}>
+        <Card className={`${SHOW_DEMO_ACCOUNTS ? "lg:col-span-3" : ""} shadow-lg`}>
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2 text-primary">
               <ShieldCheck className="size-5" />
@@ -260,48 +263,49 @@ function SignInContent() {
           </CardFooter>
         </Card>
 
-        <Card className="lg:col-span-2 bg-muted/30">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-primary" />
-              Seeded RBAC Demo Accounts
-            </CardTitle>
-            <CardDescription>
-              Click any role below to fill credentials (password:{" "}
-              <Kbd>Password123!</Kbd>).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ItemGroup className="rounded-lg border bg-card">
-              {DEMO_ACCOUNTS.map((account, idx) => (
-                <React.Fragment key={account.email}>
-                  <Item
-                    size="sm"
-                    asChild
-                    className="cursor-pointer transition-colors hover:bg-accent/50"
-                  >
-                    <button
-                      type="button"
-                      className="w-full text-left"
-                      onClick={() => applyDemoAccount(account.email)}
+        {SHOW_DEMO_ACCOUNTS && (
+          <Card className="lg:col-span-2 bg-muted/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <KeyRound className="size-4 text-primary" />
+                Dev Demo Accounts
+              </CardTitle>
+              <CardDescription>
+                Development mode only. Click any role below to fill credentials.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ItemGroup className="rounded-lg border bg-card">
+                {DEMO_ACCOUNTS.map((account, idx) => (
+                  <React.Fragment key={account.email}>
+                    <Item
+                      size="sm"
+                      asChild
+                      className="cursor-pointer transition-colors hover:bg-accent/50"
                     >
-                      <ItemContent>
-                        <ItemTitle className="text-sm">{account.label}</ItemTitle>
-                        <ItemDescription className="text-xs">
-                          {account.email}
-                        </ItemDescription>
-                      </ItemContent>
-                      <ItemActions>
-                        <Badge variant="outline">{account.badge}</Badge>
-                      </ItemActions>
-                    </button>
-                  </Item>
-                  {idx < DEMO_ACCOUNTS.length - 1 && <ItemSeparator />}
-                </React.Fragment>
-              ))}
-            </ItemGroup>
-          </CardContent>
-        </Card>
+                      <button
+                        type="button"
+                        className="w-full text-left"
+                        onClick={() => applyDemoAccount(account.email)}
+                      >
+                        <ItemContent>
+                          <ItemTitle className="text-sm">{account.label}</ItemTitle>
+                          <ItemDescription className="text-xs">
+                            {account.email}
+                          </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                          <Badge variant="outline">{account.badge}</Badge>
+                        </ItemActions>
+                      </button>
+                    </Item>
+                    {idx < DEMO_ACCOUNTS.length - 1 && <ItemSeparator />}
+                  </React.Fragment>
+                ))}
+              </ItemGroup>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

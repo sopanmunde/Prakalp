@@ -125,7 +125,7 @@ export function AdminUsersDirectoryPanel({
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("Password123!");
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("HOD");
   const [deptId, setDeptId] = useState<string>("NONE");
 
@@ -579,7 +579,7 @@ export function BulkImportPanel({
   onRefresh: () => void | Promise<void>;
 }) {
   const [rawCsv, setRawCsv] = useState(
-    "email,full_name,password,role,status,roll_number\nnew.mentor@prakalp.edu,Dr. Priya Nair,Password123!,MENTOR,ACTIVE,\nnew.student@prakalp.edu,Rohan Deshpande,Password123!,STUDENT,ACTIVE,CSE-2026-101"
+    "email,full_name,password,role,status,roll_number\nnew.mentor@prakalp.edu,Dr. Priya Nair,ChangeMe123!,MENTOR,ACTIVE,\nnew.student@prakalp.edu,Rohan Deshpande,ChangeMe123!,STUDENT,ACTIVE,CSE-2026-101"
   );
   const [rows, setRows] = useState<ParsedCsvRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -604,7 +604,7 @@ export function BulkImportPanel({
         id: idx + 1,
         email: get("email"),
         full_name: get("full_name"),
-        password: get("password", "Password123!"),
+        password: get("password", ""),
         role: (get("role", "STUDENT") || "STUDENT").toUpperCase(),
         status: (get("status", "ACTIVE") || "ACTIVE").toUpperCase(),
         roll_number: get("roll_number"),
@@ -838,7 +838,7 @@ export function DepartmentsSetupPanel({
   const [code, setCode] = useState("");
   const [hodName, setHodName] = useState("");
   const [hodEmail, setHodEmail] = useState("");
-  const [hodPassword, setHodPassword] = useState("Password123!");
+  const [hodPassword, setHodPassword] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function handleCreateDeptAndHod(e: React.FormEvent) {
