@@ -34,6 +34,10 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -124,6 +128,10 @@
   --accent: lab(94.8 0 0);
   --accent-foreground: var(--text-primary);
   --destructive: oklch(0.52 0.22 27.3);
+  --success: oklch(0.52 0.16 156);
+  --warning: oklch(0.62 0.16 74);
+  --danger: var(--destructive);
+  --info: oklch(0.54 0.17 254);
   --border: var(--border-default);
   --input: var(--border-strong);
   --ring: var(--focus-ring);
@@ -194,6 +202,10 @@
   --accent: lab(15 0 0);
   --accent-foreground: var(--text-primary);
   --destructive: oklch(0.56 0.22 25.3);
+  --success: oklch(0.72 0.16 156);
+  --warning: oklch(0.78 0.15 78);
+  --danger: var(--destructive);
+  --info: oklch(0.74 0.15 255);
   --border: var(--border-default);
   --input: var(--border-strong);
   --ring: var(--focus-ring);
@@ -233,6 +245,13 @@
 
   body {
     @apply bg-background text-foreground font-sans text-sm leading-5 font-normal antialiased;
+    scroll-padding-bottom: 5rem;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    scroll-margin-bottom: 6rem;
   }
 }
 
@@ -350,5 +369,8 @@
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

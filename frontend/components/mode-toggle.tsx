@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MoonIcon, SunIcon } from "@radix-ui/react-icons";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { cn } from "@/lib/utils";
@@ -33,8 +33,8 @@ export const ModeToggle = React.forwardRef<
     >
       {mounted ? (
         <>
-          <SunIcon className="size-4 text-foreground dark:hidden" />
-          <MoonIcon className="hidden size-4 text-foreground dark:block" />
+          <Sun className="size-4 text-foreground dark:hidden" />
+          <Moon className="hidden size-4 text-foreground dark:block" />
         </>
       ) : (
         <span className="size-4" aria-hidden="true" />
