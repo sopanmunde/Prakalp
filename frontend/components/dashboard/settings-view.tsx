@@ -10,10 +10,7 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Mail,
-  Monitor,
   ShieldCheck,
-  Smartphone,
   Users,
   X,
 } from "lucide-react";
@@ -21,7 +18,6 @@ import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,15 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { SquircleIcon } from "@/components/dashboard/shared/icon-badge";
@@ -49,8 +36,10 @@ import {
   cpmsApi,
   listDepartments,
   registrationApi,
+  workspaceApi,
   type DepartmentDto,
   type GroupDto,
+  type NotificationDto,
   type ProposalSettingsDto,
 } from "@/lib/backend-client";
 import { getRoleHome, ROLE_LABELS, type UserRole } from "@/lib/rbac";
@@ -65,14 +54,6 @@ interface SettingsUser {
   department?: string | null;
   groupName?: string | null;
 }
-
-const NOTIF_ROWS = [
-  { key: "status", group: "Projects", label: "Project Status Updates", desc: "When proposal stage, guide assignment, or HOD decision changes." },
-  { key: "deadlines", group: "Projects", label: "Deadline Reminders", desc: "Before the 48-hour edit window or review deadline expires." },
-  { key: "comments", group: "Projects", label: "Guide & HOD Comments", desc: "When Mentor or HOD posts feedback or requests changes." },
-  { key: "roles", group: "Account & RBAC", label: "Role & Permission Changes", desc: "When your department scope or role assignments are updated." },
-  { key: "submissions", group: "Account & RBAC", label: "New Submissions & Reviews", desc: "When groups submit proposals or review schedules are published." },
-];
 
 export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
   const [fullName, setFullName] = useState(user.name);
@@ -91,15 +72,8 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
   const [sysSettings, setSysSettings] = useState<ProposalSettingsDto | null>(null);
   const [savingSys, setSavingSys] = useState(false);
 
-  const [notifPrefs, setNotifPrefs] = useState<Record<string, { email: boolean; desktop: boolean; app: boolean }>>({
-    status: { email: true, desktop: true, app: true },
-    deadlines: { email: true, desktop: true, app: true },
-    comments: { email: true, desktop: true, app: true },
-    roles: { email: true, desktop: false, app: true },
-    submissions: { email: false, desktop: true, app: true },
-  });
-  const [dailyDigest, setDailyDigest] = useState(true);
-  const [dndDays, setDndDays] = useState<string[]>(["Sun"]);
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const [markingRead, setMarkingRead] = useState(false);
 
   const isAdmin = user.roles.includes("ADMIN");
   const canManageSettings = isAdmin || user.roles.includes("COORDINATOR");
@@ -107,14 +81,16 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      const [depts, prof, grps] = await Promise.all([
+      const [depts, prof, grps, notifs] = await Promise.all([
         listDepartments().catch(() => []),
         registrationApi.getProfile().catch(() => null),
         apiFetch<GroupDto[]>("/groups").catch(() => []),
+        workspaceApi.listNotifications().catch(() => []),
       ]);
       if (!active) return;
       setDepartments(depts);
       setGroups(grps);
+      setNotifications(notifs);
       if (prof) {
         setFullName(prof.full_name || user.name);
         setPhone(prof.phone || "");
@@ -421,111 +397,61 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
           </div>
         </TabsContent>
 
-        {/* NOTIFICATIONS TAB */}
-        <TabsContent value="notifications" className="space-y-8">
-          <div className="grid gap-6 border-b pb-8 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <h2 className="text-sm font-semibold">Notifications</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Configure how you receive project, deadline, and review updates.
-              </p>
-            </div>
-            <div className="space-y-4 lg:col-span-8">
-              <div className="overflow-x-auto rounded-xl border bg-card">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Notify Me About</TableHead>
-                      <TableHead className="text-center">
-                        <Mail className="mx-auto mb-1 size-4" /> Email
-                      </TableHead>
-                      <TableHead className="text-center">
-                        <Monitor className="mx-auto mb-1 size-4" /> Desktop
-                      </TableHead>
-                      <TableHead className="text-center">
-                        <Smartphone className="mx-auto mb-1 size-4" /> In-App
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {NOTIF_ROWS.map((row) => {
-                      const state = notifPrefs[row.key];
-                      return (
-                        <TableRow key={row.key}>
-                          <TableCell>
-                            <p className="text-xs font-medium">{row.label}</p>
-                            <p className="text-[11px] text-muted-foreground">{row.desc}</p>
-                          </TableCell>
-                          {(["email", "desktop", "app"] as const).map((ch) => (
-                            <TableCell key={ch} className="text-center">
-                              <Checkbox
-                                checked={state[ch]}
-                                onCheckedChange={(v) =>
-                                  setNotifPrefs((prev) => ({
-                                    ...prev,
-                                    [row.key]: { ...prev[row.key], [ch]: Boolean(v) },
-                                  }))
-                                }
-                              />
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          </div>
-
+        {/* NOTIFICATIONS TAB (C9: backed by real in-app notifications API) */}
+        <TabsContent value="notifications" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <h2 className="text-sm font-semibold">Inbox &amp; Do Not Disturb</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Adjust summary digests and quiet days.
+            <div className="lg:col-span-4 space-y-2">
+              <h2 className="text-sm font-semibold">Notifications</h2>
+              <p className="text-xs text-muted-foreground">
+                Live workflow updates from Prakalp. Email and browser-only toggles were removed until server-side preference storage is added.
               </p>
+              {notifications.some((n) => n.status === "UNREAD") && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={markingRead}
+                  onClick={async () => {
+                    setMarkingRead(true);
+                    try {
+                      await workspaceApi.markAllNotificationsRead();
+                      setNotifications((prev) => prev.map((n) => ({ ...n, status: "READ" })));
+                      toast.success("All notifications marked as read.");
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Failed to mark notifications read.");
+                    } finally {
+                      setMarkingRead(false);
+                    }
+                  }}
+                >
+                  {markingRead ? "Updating..." : "Mark All Read"}
+                </Button>
+              )}
             </div>
-            <div className="space-y-4 lg:col-span-8">
-              <div className="flex items-center justify-between rounded-xl border bg-card p-4">
-                <div>
-                  <p className="text-sm font-medium">Daily Summary Digest</p>
-                  <p className="text-xs text-muted-foreground">Receive a single daily summary of workflow notifications.</p>
-                </div>
-                <Switch checked={dailyDigest} onCheckedChange={setDailyDigest} />
-              </div>
-              <div className="rounded-xl border bg-card p-4 space-y-3">
-                <p className="text-xs font-medium">Do not disturb me on my days off</p>
-                <div className="flex flex-wrap gap-2">
-                  {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => {
-                    const active = dndDays.includes(d);
-                    return (
-                      <Button
-                        key={d}
-                        type="button"
-                        size="sm"
-                        variant={active ? "default" : "outline"}
-                        className="h-8 px-3 text-xs"
-                        onClick={() =>
-                          setDndDays((prev) =>
-                            prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
-                          )
-                        }
-                      >
-                        {d}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => toast.success("Notification preferences saved.")}
+            <div className="space-y-3 lg:col-span-8">
+              {notifications.length === 0 ? (
+                <EmptyState
+                  icon={Bell}
+                  title="No notifications yet"
+                  description="Updates on guide assignments, proposals, reviews, and published marks will appear here."
+                  compact
+                />
+              ) : (
+                notifications.slice(0, 12).map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-start justify-between gap-3 rounded-[14px] border bg-card p-4"
                   >
-                    Save Preferences
-                  </Button>
-                </div>
-              </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-sm font-medium">{n.title}</p>
+                      <p className="text-xs text-muted-foreground">{n.body}</p>
+                    </div>
+                    <Badge variant={n.status === "UNREAD" ? "default" : "secondary"} className="shrink-0">
+                      {n.status}
+                    </Badge>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </TabsContent>
