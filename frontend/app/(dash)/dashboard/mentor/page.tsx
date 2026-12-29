@@ -124,6 +124,13 @@ function FacultyDashboardInner() {
   const [quickMode, setQuickMode] = useState<"FEEDBACK" | "MEETING">(
     "FEEDBACK"
   );
+  const [busyAllocId, setBusyAllocId] = useState<string | null>(null);
+  const [declineAlloc, setDeclineAlloc] = useState<{
+    groupId: string;
+    allocationId: string;
+    groupName: string;
+  } | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -212,6 +219,39 @@ function FacultyDashboardInner() {
         })
       ),
   ];
+
+  const pendingAllocations = groups.flatMap((g) =>
+    (g.guide_allocations ?? [])
+      .filter((a) => a.faculty_id === userId && a.mentor_status === "PENDING")
+      .map((a) => ({ group: g, alloc: a }))
+  );
+
+  async function handleRespondAllocation(
+    groupId: string,
+    allocationId: string,
+    action: "ACCEPT" | "DECLINE",
+    reason?: string
+  ) {
+    setBusyAllocId(allocationId);
+    try {
+      await registrationApi.respondGuideAllocation(groupId, allocationId, {
+        action,
+        reason: reason?.trim() || undefined,
+      });
+      toast.success(
+        action === "ACCEPT"
+          ? "Guide assignment accepted. Awaiting HOD approval."
+          : "Guide assignment declined. Group returned to Coordinator."
+      );
+      setDeclineAlloc(null);
+      setDeclineReason("");
+      await loadData(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to respond.");
+    } finally {
+      setBusyAllocId(null);
+    }
+  }
 
   async function decideQueueItem(approve: boolean) {
     if (!activeQueueItem) return;
@@ -306,6 +346,60 @@ function FacultyDashboardInner() {
               marks,
             })}
           />
+
+          {pendingAllocations.length > 0 && (
+            <WireframeCard
+              title="Guide Assignments"
+              subtitle="Accept or decline new group assignments before HOD approval"
+              metric={pendingAllocations.length}
+              highlighted
+            >
+              <ItemGroup>
+                {pendingAllocations.map(({ group, alloc }, idx) => (
+                  <React.Fragment key={alloc.id}>
+                    <Item size="sm">
+                      <ItemContent>
+                        <ItemTitle className="text-xs">{group.name}</ItemTitle>
+                        <ItemDescription className="text-xs">
+                          {group.department_name ?? "Cross-Department"} ·{" "}
+                          {group.members.length} member(s)
+                          {alloc.reason ? ` · Note: ${alloc.reason}` : ""}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions className="gap-2">
+                        <Button
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={busyAllocId === alloc.id}
+                          onClick={() =>
+                            void handleRespondAllocation(group.id, alloc.id, "ACCEPT")
+                          }
+                        >
+                          Accept
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          disabled={busyAllocId === alloc.id}
+                          onClick={() =>
+                            setDeclineAlloc({
+                              groupId: group.id,
+                              allocationId: alloc.id,
+                              groupName: group.name,
+                            })
+                          }
+                        >
+                          Decline
+                        </Button>
+                      </ItemActions>
+                    </Item>
+                    {idx < pendingAllocations.length - 1 && <ItemSeparator />}
+                  </React.Fragment>
+                ))}
+              </ItemGroup>
+            </WireframeCard>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <WireframeCard
@@ -607,6 +701,49 @@ function FacultyDashboardInner() {
           onRefresh={() => loadData(true)}
         />
       )}
+
+      <Dialog
+        open={declineAlloc !== null}
+        onOpenChange={(open) => !open && setDeclineAlloc(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Decline Assignment</DialogTitle>
+            <DialogDescription>
+              Return &quot;{declineAlloc?.groupName}&quot; to the Coordinator for reassignment.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            rows={3}
+            placeholder="Reason for declining (e.g. workload conflict)..."
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeclineAlloc(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busyAllocId !== null}
+              onClick={() =>
+                declineAlloc &&
+                void handleRespondAllocation(
+                  declineAlloc.groupId,
+                  declineAlloc.allocationId,
+                  "DECLINE",
+                  declineReason
+                )
+              }
+            >
+              Confirm Decline
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={activeQueueItem !== null}

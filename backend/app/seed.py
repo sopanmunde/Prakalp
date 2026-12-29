@@ -265,7 +265,7 @@ def seed_demo_data(db: Session) -> None:
     db.flush()
     db.add(GroupMember(group_id=group.id, user_id=student.id, project_cycle_id=cycle.id, is_leader=True))
     db.add(GroupMember(group_id=group.id, user_id=student2.id, project_cycle_id=cycle.id, is_leader=False))
-    db.add(GuideAllocation(group_id=group.id, faculty_id=faculty.id, assigned_by=coord.id, is_primary=True, approved_by_hod=True))
+    db.add(GuideAllocation(group_id=group.id, faculty_id=faculty.id, assigned_by=coord.id, is_primary=True, mentor_status="ACCEPTED", approved_by_hod=True))
     db.add_all([
         GuidePreference(group_id=group.id, faculty_id=faculty.id, preference_order=1),
         GuidePreference(group_id=group.id, faculty_id=faculty2.id, preference_order=2),
@@ -345,7 +345,7 @@ def seed_demo_data(db: Session) -> None:
         db.add(grp_ece)
         db.flush()
         db.add(GroupMember(group_id=grp_ece.id, user_id=ece_student.id, project_cycle_id=cycle.id, is_leader=True))
-        db.add(GuideAllocation(group_id=grp_ece.id, faculty_id=faculty3.id, assigned_by=hod_ece.id, is_primary=True, approved_by_hod=True))
+        db.add(GuideAllocation(group_id=grp_ece.id, faculty_id=faculty3.id, assigned_by=hod_ece.id, is_primary=True, mentor_status="ACCEPTED", approved_by_hod=True))
         proj_ece = Project(
             group_id=grp_ece.id,
             title="Smart Grid Edge Telemetry Node",

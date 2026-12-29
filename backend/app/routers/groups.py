@@ -56,6 +56,7 @@ from app.schemas import (
     GroupUpdateRequest,
     GuideAutoAssignRequest,
     GuideAutoAssignSuggestionOut,
+    GuideRespondRequest,
     MemberCreateRequest,
 )
 
@@ -357,7 +358,7 @@ def list_faculty_guides(
     counts = dict(
         db.execute(
             select(GuideAllocation.faculty_id, func.count(GuideAllocation.id))
-            .where(GuideAllocation.is_primary.is_(True))
+            .where(GuideAllocation.is_primary.is_(True), GuideAllocation.mentor_status != "DECLINED")
             .group_by(GuideAllocation.faculty_id)
         ).all()
     )
@@ -441,7 +442,7 @@ def suggest_equal_workload_guides(
     base_counts = dict(
         db.execute(
             select(GuideAllocation.faculty_id, func.count(GuideAllocation.id))
-            .where(GuideAllocation.is_primary.is_(True))
+            .where(GuideAllocation.is_primary.is_(True), GuideAllocation.mentor_status != "DECLINED")
             .group_by(GuideAllocation.faculty_id)
         ).all()
     )
@@ -881,6 +882,7 @@ def assign_guide(group_id: uuid.UUID, payload: AssignMentorRequest, current_user
             select(func.count(GuideAllocation.id)).where(
                 GuideAllocation.faculty_id == faculty.id,
                 GuideAllocation.is_primary.is_(True),
+                GuideAllocation.mentor_status != "DECLINED",
             )
         ) or 0
         if current_load >= max_groups:
@@ -903,11 +905,14 @@ def assign_guide(group_id: uuid.UUID, payload: AssignMentorRequest, current_user
     existing = next((a for a in existing_allocations if a.faculty_id == faculty.id), None)
     if existing:
         existing.is_primary = payload.is_primary
+        existing.mentor_status = "PENDING"
+        existing.mentor_responded_at = None
+        existing.mentor_response_note = None
         existing.approved_by_hod = False
         existing.assigned_by = current_user.id
         existing.reason = payload.reason
     else:
-        db.add(GuideAllocation(group_id=group.id, faculty_id=faculty.id, assigned_by=current_user.id, reason=payload.reason, is_primary=payload.is_primary, approved_by_hod=False))
+        db.add(GuideAllocation(group_id=group.id, faculty_id=faculty.id, assigned_by=current_user.id, reason=payload.reason, is_primary=payload.is_primary, mentor_status="PENDING", approved_by_hod=False))
 
     action_label = "REASSIGNED" if is_reassignment else "ASSIGNED"
     db.add(GuideAssignmentHistory(group_id=group.id, faculty_id=faculty.id, assigned_by=current_user.id, action=action_label, reason=payload.reason))
@@ -977,6 +982,66 @@ def hod_final_decision(
     return serialize_group(_load_group_or_404(db, group.id))
 
 
+@router.post("/{group_id}/guide/{allocation_id}/respond", response_model=GroupPublic)
+def respond_to_guide_allocation(
+    group_id: uuid.UUID,
+    allocation_id: uuid.UUID,
+    payload: GuideRespondRequest,
+    current_user: User = Depends(require_roles("MENTOR")),
+    db: Session = Depends(get_db),
+) -> GroupPublic:
+    group = _load_group_or_404(db, group_id)
+    alloc = db.get(GuideAllocation, allocation_id)
+    if not alloc or alloc.group_id != group.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Guide allocation not found.")
+    if alloc.faculty_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the assigned mentor can accept or decline this allocation.")
+    now = _utcnow()
+    reason = payload.reason.strip() if payload.reason else None
+    if payload.action == "ACCEPT":
+        if alloc.is_primary:
+            fac_profile = db.scalar(select(FacultyProfile).where(FacultyProfile.user_id == current_user.id))
+            max_groups = int(fac_profile.max_groups) if fac_profile else 4
+            accepted_load = db.scalar(
+                select(func.count(GuideAllocation.id)).where(
+                    GuideAllocation.faculty_id == current_user.id,
+                    GuideAllocation.is_primary.is_(True),
+                    GuideAllocation.mentor_status == "ACCEPTED",
+                    GuideAllocation.id != alloc.id,
+                )
+            ) or 0
+            if accepted_load >= max_groups:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"You have reached your maximum guide capacity ({max_groups} groups).",
+                )
+        alloc.mentor_status = "ACCEPTED"
+        alloc.mentor_responded_at = now
+        alloc.mentor_response_note = reason
+        group.workflow_stage = "Guide Accepted"
+        db.add(GuideAssignmentHistory(group_id=group.id, faculty_id=current_user.id, assigned_by=alloc.assigned_by, action="ACCEPTED", reason=reason))
+        db.add(WorkflowEvent(group_id=group.id, actor_id=current_user.id, stage="Guide Confirmation", action="GUIDE_ACCEPTED", comment=reason or f"{current_user.full_name} accepted"))
+        _notify_group_members(db, group, "Guide Accepted", f"{current_user.full_name} accepted mentorship for '{group.name}'.")
+        if alloc.assigned_by:
+            _notify_user(db, alloc.assigned_by, "Guide Assignment Accepted", f"{current_user.full_name} accepted group '{group.name}'.")
+        record_audit(db, actor_id=current_user.id, action="GUIDE_ACCEPTED", target_type="guide_allocation", target_id=str(alloc.id), new_value={"mentor_status": "ACCEPTED", "reason": reason})
+    else:
+        alloc.mentor_status = "DECLINED"
+        alloc.is_primary = False
+        alloc.approved_by_hod = False
+        alloc.mentor_responded_at = now
+        alloc.mentor_response_note = reason or "Declined by mentor"
+        group.workflow_stage = "Coordinator Review"
+        db.add(GuideAssignmentHistory(group_id=group.id, faculty_id=current_user.id, assigned_by=alloc.assigned_by, action="DECLINED", reason=alloc.mentor_response_note))
+        db.add(WorkflowEvent(group_id=group.id, actor_id=current_user.id, stage="Guide Confirmation", action="GUIDE_DECLINED", comment=alloc.mentor_response_note))
+        _notify_group_members(db, group, "Guide Declined — Reassignment Pending", f"{current_user.full_name} declined '{group.name}'. Your Coordinator will assign another mentor.")
+        if alloc.assigned_by:
+            _notify_user(db, alloc.assigned_by, "Guide Declined Assignment", f"{current_user.full_name} declined group '{group.name}'. Reason: {alloc.mentor_response_note}")
+        record_audit(db, actor_id=current_user.id, action="GUIDE_DECLINED", target_type="guide_allocation", target_id=str(alloc.id), new_value={"mentor_status": "DECLINED", "reason": alloc.mentor_response_note})
+    db.commit()
+    return serialize_group(_load_group_or_404(db, group.id))
+
+
 @router.post("/{group_id}/guide/{allocation_id}/approve", response_model=GroupPublic)
 def approve_guide_allocation(group_id: uuid.UUID, allocation_id: uuid.UUID, current_user: User = Depends(require_permission("guides.approve")), db: Session = Depends(get_db)) -> GroupPublic:
     group = _load_group_or_404(db, group_id)
@@ -984,6 +1049,11 @@ def approve_guide_allocation(group_id: uuid.UUID, allocation_id: uuid.UUID, curr
     alloc = db.get(GuideAllocation, allocation_id)
     if not alloc or alloc.group_id != group.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Guide allocation not found.")
+    if alloc.mentor_status != "ACCEPTED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Mentor must accept the assignment before HOD approval.",
+        )
     old = {"approved_by_hod": alloc.approved_by_hod}
     alloc.approved_by_hod = True
     record_audit(db, actor_id=current_user.id, action="GUIDE_ALLOCATION_APPROVED", target_type="guide_allocation", target_id=str(alloc.id), old_value=old, new_value={"approved_by_hod": True})

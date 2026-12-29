@@ -256,7 +256,13 @@ export function GroupsPanel({
                   .map(
                     (a) =>
                       `${a.faculty_name ?? a.faculty_id}${
-                        a.approved_by_hod ? " (Approved)" : " (Pending)"
+                        a.approved_by_hod
+                          ? " (Approved)"
+                          : a.mentor_status === "DECLINED"
+                            ? " (Declined)"
+                            : a.mentor_status === "ACCEPTED"
+                              ? " (Accepted · Awaiting HOD)"
+                              : " (Awaiting Mentor)"
                       }`
                   )
                   .join(", ")

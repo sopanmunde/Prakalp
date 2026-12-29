@@ -325,6 +325,9 @@ class GuideAllocation(Base):
     assigned_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_primary: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    mentor_status: Mapped[str] = mapped_column(String(16), default="PENDING", nullable=False)
+    mentor_responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mentor_response_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     approved_by_hod: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

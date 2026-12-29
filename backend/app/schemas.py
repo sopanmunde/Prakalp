@@ -257,6 +257,9 @@ class GuideAllocationPublic(BaseModel):
     faculty_name: str | None = None
     reason: str | None = None
     is_primary: bool
+    mentor_status: str = "PENDING"
+    mentor_responded_at: datetime | None = None
+    mentor_response_note: str | None = None
     approved_by_hod: bool
     created_at: datetime
 
@@ -367,6 +370,11 @@ class GroupUpdateRequest(BaseModel):
 class AssignMentorRequest(BaseModel):
     faculty_id: uuid.UUID
     is_primary: bool = True
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class GuideRespondRequest(BaseModel):
+    action: Literal["ACCEPT", "DECLINE"]
     reason: str | None = Field(default=None, max_length=1000)
 
 

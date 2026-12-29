@@ -311,6 +311,9 @@ def serialize_group(group: Group) -> GroupPublic:
                 faculty_name=a.faculty.full_name if getattr(a, "faculty", None) else None,
                 reason=getattr(a, "reason", None),
                 is_primary=a.is_primary,
+                mentor_status=getattr(a, "mentor_status", "PENDING") or "PENDING",
+                mentor_responded_at=getattr(a, "mentor_responded_at", None),
+                mentor_response_note=getattr(a, "mentor_response_note", None),
                 approved_by_hod=a.approved_by_hod,
                 created_at=a.created_at,
             )

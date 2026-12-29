@@ -69,6 +69,9 @@ export interface GuideAllocationDto {
   faculty_name?: string | null;
   reason?: string | null;
   is_primary: boolean;
+  mentor_status?: "PENDING" | "ACCEPTED" | "DECLINED";
+  mentor_responded_at?: string | null;
+  mentor_response_note?: string | null;
   approved_by_hod: boolean;
   created_at: string;
 }
@@ -636,6 +639,8 @@ export const registrationApi = {
     apiFetch<GroupDto>(`/groups/${groupId}/select-proposal`, { method: "POST", body: JSON.stringify(payload) }),
   assignGuide: (groupId: string, payload: { faculty_id: string; is_primary?: boolean; reason?: string }) =>
     apiFetch<GroupDto>(`/groups/${groupId}/guide`, { method: "POST", body: JSON.stringify(payload) }),
+  respondGuideAllocation: (groupId: string, allocationId: string, payload: { action: "ACCEPT" | "DECLINE"; reason?: string }) =>
+    apiFetch<GroupDto>(`/groups/${groupId}/guide/${allocationId}/respond`, { method: "POST", body: JSON.stringify(payload) }),
   hodDecision: (groupId: string, payload: { decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED"; reason?: string }) =>
     apiFetch<GroupDto>(`/groups/${groupId}/hod-decision`, { method: "POST", body: JSON.stringify(payload) }),
   listPublicProjects: (params?: { q?: string; department_id?: string }) => {
