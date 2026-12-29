@@ -124,23 +124,24 @@ def register_student(payload: RegisterStudentRequest, db: Session = Depends(get_
     normalized_email = payload.email.lower().strip()
     if db.scalar(select(User).where(User.email == normalized_email)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
-    if payload.department_id and not db.get(Department, payload.department_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found.")
+
+    roster_err = HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Unable to verify student against the institutional ERP roster. Contact your department coordinator or admin.",
+    )
+    if not payload.roll_number or not payload.department_id or not db.get(Department, payload.department_id):
+        raise roster_err
+    existing_prof = db.scalar(
+        select(StudentProfile).where(
+            StudentProfile.roll_number == payload.roll_number.strip(),
+            StudentProfile.department_id == payload.department_id,
+        )
+    )
+    if not existing_prof:
+        raise roster_err
 
     roster_matched = True
-    if payload.verify_with_roster:
-        roster_matched = False
-        if payload.roll_number and payload.department_id:
-            existing_prof = db.scalar(
-                select(StudentProfile).where(
-                    StudentProfile.roll_number == payload.roll_number.strip(),
-                    StudentProfile.department_id == payload.department_id,
-                )
-            )
-            if existing_prof:
-                roster_matched = True
-
-    account_status = UserStatus.ACTIVE if roster_matched else UserStatus.PENDING
+    account_status = UserStatus.ACTIVE
 
     user = User(
         email=normalized_email,

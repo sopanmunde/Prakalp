@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import login_as
 
 
-def test_student_registration_defaults_to_roster_verification(client: TestClient) -> None:
+def test_student_registration_requires_roster_match(client: TestClient) -> None:
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -18,13 +18,13 @@ def test_student_registration_defaults_to_roster_verification(client: TestClient
             "phone": "+919876543210",
         },
     )
-    assert response.status_code == 201, response.text
-    body = response.json()
-    assert body["user"]["primary_role"] == "STUDENT"
-    assert body["user"]["status"] == "PENDING"
+    assert response.status_code == 403, response.text
+    assert "ERP roster" in response.json()["detail"]
 
 
-def test_explicit_roster_bypass_creates_active_student(client: TestClient) -> None:
+def test_roster_bypass_is_rejected(client: TestClient) -> None:
+    depts = client.get("/api/v1/auth/departments").json()
+    cse = next(dept for dept in depts if dept["code"] == "CSE")
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -32,14 +32,12 @@ def test_explicit_roster_bypass_creates_active_student(client: TestClient) -> No
             "password": "StrongPassword123!",
             "full_name": "Rahul Verma",
             "roll_number": "CSE-2026-098",
+            "department_id": cse["id"],
             "verify_with_roster": False,
         },
     )
-    assert response.status_code == 201, response.text
-    body = response.json()
-    assert body["user"]["primary_role"] == "STUDENT"
-    assert body["user"]["status"] == "ACTIVE"
-    assert body["access_token"]
+    assert response.status_code == 403, response.text
+    assert "ERP roster" in response.json()["detail"]
 
 
 def test_public_departments_and_registration_with_department(client: TestClient) -> None:
@@ -48,7 +46,8 @@ def test_public_departments_and_registration_with_department(client: TestClient)
     departments = departments_resp.json()
     cse = next(dept for dept in departments if dept["code"] == "CSE")
 
-    response = client.post(
+    # Unmatched roll in CSE is rejected with the uniform generic message
+    unmatched = client.post(
         "/api/v1/auth/register",
         json={
             "email": "dept.student@prakalp.edu",
@@ -58,8 +57,22 @@ def test_public_departments_and_registration_with_department(client: TestClient)
             "department_id": cse["id"],
         },
     )
-    assert response.status_code == 201, response.text
-    assert response.json()["user"]["department_id"] == cse["id"]
+    assert unmatched.status_code == 403, unmatched.text
+
+    # Seeded roster roll in CSE (CSE-2026-014) matches ERP roster and succeeds
+    matched = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "matched.roster@prakalp.edu",
+            "password": "StrongPassword123!",
+            "full_name": "Matched Roster Student",
+            "roll_number": "CSE-2026-014",
+            "department_id": cse["id"],
+        },
+    )
+    assert matched.status_code == 201, matched.text
+    assert matched.json()["user"]["status"] == "ACTIVE"
+    assert matched.json()["user"]["department_id"] == cse["id"]
 
 
 def test_public_request_access_blocks_admin_and_marks_faculty_pending(client: TestClient) -> None:

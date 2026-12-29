@@ -12,31 +12,33 @@ def test_student_can_join_group_and_is_isolated(client: TestClient) -> None:
     departments = client.get("/api/v1/admin/departments", headers=admin).json()
     department_id = next(d["id"] for d in departments if d["code"] == "CSE")
 
-    leader = client.post("/api/v1/auth/register", json={
+    leader = client.post("/api/v1/admin/users", headers=admin, json={
         "email": "leader@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Arjun Mehta",
+        "role": "STUDENT",
+        "status": "ACTIVE",
         "roll_number": "CSE-2026-086",
         "department_id": department_id,
-        "verify_with_roster": False,
     })
     assert leader.status_code == 201, leader.text
-    leader_headers = {"Authorization": f"Bearer {leader.json()['access_token']}"}
+    leader_headers = login_as(client, "leader@prakalp.edu", "StrongPassword123!")
     created = client.post("/api/v1/groups", headers=leader_headers, json={"name": "Isolation Test Group"})
     assert created.status_code == 201, created.text
     group_id = created.json()["id"]
     join_code = created.json()["join_code"]
 
-    reg = client.post("/api/v1/auth/register", json={
+    reg = client.post("/api/v1/admin/users", headers=admin, json={
         "email": "teammate@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Riya Kulkarni",
+        "role": "STUDENT",
+        "status": "ACTIVE",
         "roll_number": "CSE-2026-088",
         "department_id": department_id,
-        "verify_with_roster": False,
     })
     assert reg.status_code == 201, reg.text
-    student_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    student_headers = login_as(client, "teammate@prakalp.edu", "StrongPassword123!")
 
     joined = client.post("/api/v1/groups/join", headers=student_headers, json={"join_code": join_code})
     assert joined.status_code == 200, joined.text

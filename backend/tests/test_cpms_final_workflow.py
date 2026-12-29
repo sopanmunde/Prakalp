@@ -8,7 +8,7 @@ def test_roster_registration_and_retention_and_import(client: TestClient):
 
     admin_headers = login_as(client, "admin@prakalp.edu")
 
-    # Unmatched roster student -> PENDING (no OTP required)
+    # Unmatched roster student -> rejected with 403 uniform error (C2)
     depts = client.get("/api/v1/auth/departments").json()
     dept_id = depts[0]["id"]
     reg_res = client.post(
@@ -22,8 +22,8 @@ def test_roster_registration_and_retention_and_import(client: TestClient):
             "verify_with_roster": True,
         },
     )
-    assert reg_res.status_code == 201, reg_res.text
-    assert reg_res.json()["user"]["status"] == "PENDING"
+    assert reg_res.status_code == 403, reg_res.text
+    assert "ERP roster" in reg_res.json()["detail"]
 
     # Retention settings default (0, 10, 5, 2) & preview
     ret = client.get("/api/v1/admin/retention/settings", headers=admin_headers)

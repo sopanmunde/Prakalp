@@ -32,13 +32,8 @@ def test_audit_01_registration_requires_roster_match_by_default(client: TestClie
             "roll_number": "OUTSIDER-001",
         },
     )
-    assert reg.status_code == 201, reg.text
-    assert reg.json()["user"]["status"] == "PENDING"
-    login = client.post(
-        "/api/v1/auth/login",
-        json={"email": "outsider.audit@prakalp.edu", "password": "StrongPassword123!"},
-    )
-    assert login.status_code == 403
+    assert reg.status_code == 403, reg.text
+    assert "ERP roster" in reg.json()["detail"]
 
 
 def test_audit_01_directory_endpoints_enforce_role_and_department_scope(client: TestClient) -> None:
@@ -216,18 +211,21 @@ def test_audit_05_profile_locks_department_and_roll_after_first_save(client: Tes
     assert allowed.json()["department_id"] == cse["id"]
     assert allowed.json()["roll_number"] == "CSE-2026-014"
 
-    # A newly registered user with no department/roll can save them exactly once.
+    # A newly provisioned user with no department/roll can save them exactly once.
+    admin = login_as(client, "admin@prakalp.edu")
     reg = client.post(
-        "/api/v1/auth/register",
+        "/api/v1/admin/users",
+        headers=admin,
         json={
             "email": "profile.first.save@prakalp.edu",
             "password": "StrongPassword123!",
             "full_name": "First Save Student",
-            "verify_with_roster": False,
+            "role": "STUDENT",
+            "status": "ACTIVE",
         },
     )
     assert reg.status_code == 201, reg.text
-    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    headers = login_as(client, "profile.first.save@prakalp.edu", "StrongPassword123!")
     first = client.patch(
         "/api/v1/auth/profile",
         headers=headers,

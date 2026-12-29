@@ -16,28 +16,30 @@ def test_cross_dept_membership_and_cycle_locking(client: TestClient) -> None:
     depts = client.get("/api/v1/admin/departments", headers=admin).json()
     cse_id = next(d["id"] for d in depts if d["code"] == "CSE")
 
-    # Register 2 fresh students in CSE and use seeded student3 (ECE) & student4 (MECH)
-    s1 = client.post("/api/v1/auth/register", json={
+    # Provision 2 fresh students in CSE and use seeded student3 (ECE) & student4 (MECH)
+    s1 = client.post("/api/v1/admin/users", headers=admin, json={
         "email": "reg1@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Cross Leader",
+        "role": "STUDENT",
+        "status": "ACTIVE",
         "roll_number": "CSE-2026-901",
         "department_id": cse_id,
-        "verify_with_roster": False,
     })
     assert s1.status_code == 201, s1.text
-    s1_headers = {"Authorization": f"Bearer {s1.json()['access_token']}"}
+    s1_headers = login_as(client, "reg1@prakalp.edu", "StrongPassword123!")
 
-    s2 = client.post("/api/v1/auth/register", json={
+    s2 = client.post("/api/v1/admin/users", headers=admin, json={
         "email": "reg2@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Other Leader",
+        "role": "STUDENT",
+        "status": "ACTIVE",
         "roll_number": "CSE-2026-902",
         "department_id": cse_id,
-        "verify_with_roster": False,
     })
     assert s2.status_code == 201, s2.text
-    s2_headers = {"Authorization": f"Bearer {s2.json()['access_token']}"}
+    s2_headers = login_as(client, "reg2@prakalp.edu", "StrongPassword123!")
 
     # s1 creates group
     grp = client.post("/api/v1/groups", headers=s1_headers, json={"name": "Cross Dept Innovators", "max_members": 4})
@@ -74,16 +76,17 @@ def test_proposals_pdfs_visibility_deadlines_and_approval_flow(client: TestClien
     depts = client.get("/api/v1/admin/departments", headers=admin).json()
     cse_id = next(d["id"] for d in depts if d["code"] == "CSE")
 
-    reg = client.post("/api/v1/auth/register", json={
+    reg = client.post("/api/v1/admin/users", headers=admin, json={
         "email": "workflow.stu@prakalp.edu",
         "password": "StrongPassword123!",
         "full_name": "Workflow Student",
+        "role": "STUDENT",
+        "status": "ACTIVE",
         "roll_number": "CSE-2026-910",
         "department_id": cse_id,
-        "verify_with_roster": False,
     })
     assert reg.status_code == 201, reg.text
-    stu_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    stu_headers = login_as(client, "workflow.stu@prakalp.edu", "StrongPassword123!")
     other_stu_headers = login_as(client, "student2@prakalp.edu")
 
     grp = client.post("/api/v1/groups", headers=stu_headers, json={"name": "Workflow Titans", "class_name": "Final Year", "semester": "8", "section": "A"})
