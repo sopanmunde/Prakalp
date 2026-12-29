@@ -3,89 +3,103 @@
 from __future__ import annotations
 
 import uuid
-from collections import defaultdict, deque
-from datetime import datetime, timezone
-from threading import Lock
-from time import monotonic
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user, get_role_names, get_user_primary_group, record_audit, serialize_user
-from app.models import Department, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
+from app.models import Department, LoginRateLimit, PasswordSetupToken, Role, StudentProfile, User, UserRoleAssignment, UserStatus
 from app.schemas import AuthResponse, DepartmentPublic, LoginRequest, RegisterStudentRequest, RequestElevatedAccountRequest, SetPasswordRequest, UserPublic
-from app.security import create_access_token, hash_password, verify_password
+from app.security import create_access_token, hash_password, hash_setup_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _RATE_LIMIT_WINDOW_SECONDS = 300
 _RATE_LIMIT_MAX_ATTEMPTS = 10
 _RATE_LIMIT_LOCK_SECONDS = 300
-_login_attempts: dict[str, deque[float]] = defaultdict(deque)
-_locked_until: dict[str, float] = {}
-_rate_limit_lock = Lock()
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    """Only accept forwarded client IPs from configured trusted proxies."""
+    peer = request.client.host if request.client and request.client.host else "unknown"
+    trusted = get_settings().trusted_proxy_hosts
+    if "*" not in trusted and peer not in trusted:
+        return peer
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip
+    hops = [hop.strip() for hop in (request.headers.get("x-forwarded-for") or "").split(",") if hop.strip()]
+    for candidate in reversed(hops):
+        if candidate not in trusted:
+            return candidate
+    return hops[0] if hops else peer
 
 
 def _rate_limit_key(request: Request, email: str) -> str:
-    return f"{_client_ip(request)}:{email.lower().strip()}"
+    return f"{_client_ip(request)}:{email.lower().strip()}"[:255]
 
 
-def _enforce_login_rate_limit(key: str) -> None:
-    now = monotonic()
-    with _rate_limit_lock:
-        locked = _locked_until.get(key)
-        if locked and locked > now:
-            retry_after = max(1, int(locked - now))
+def _load_rate_limit(db: Session, key: str) -> LoginRateLimit | None:
+    return db.scalar(select(LoginRateLimit).where(LoginRateLimit.rate_key == key))
+
+
+def _enforce_login_rate_limit(db: Session, key: str) -> None:
+    now = datetime.now(timezone.utc)
+    row = _load_rate_limit(db, key)
+    if not row:
+        return
+    if row.locked_until:
+        locked = row.locked_until.replace(tzinfo=timezone.utc) if row.locked_until.tzinfo is None else row.locked_until
+        if locked > now:
+            retry_after = max(1, int((locked - now).total_seconds()))
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Too many failed login attempts. Try again in {retry_after} seconds.",
                 headers={"Retry-After": str(retry_after)},
             )
-        if locked and locked <= now:
-            _locked_until.pop(key, None)
-            _login_attempts.pop(key, None)
-
-        attempts = _login_attempts[key]
-        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
-            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many failed login attempts. Try again later.",
-                headers={"Retry-After": str(_RATE_LIMIT_LOCK_SECONDS)},
-            )
-
-
-def _record_failed_login(key: str) -> None:
-    now = monotonic()
-    with _rate_limit_lock:
-        attempts = _login_attempts[key]
-        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        attempts.append(now)
-        if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
-            _locked_until[key] = now + _RATE_LIMIT_LOCK_SECONDS
+        row.locked_until = None
+        row.attempts = []
+        db.commit()
+        return
+    cutoff = (now - timedelta(seconds=_RATE_LIMIT_WINDOW_SECONDS)).timestamp()
+    attempts = [ts for ts in (row.attempts or []) if isinstance(ts, (int, float)) and ts >= cutoff]
+    if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+        row.locked_until = now + timedelta(seconds=_RATE_LIMIT_LOCK_SECONDS)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(_RATE_LIMIT_LOCK_SECONDS)},
+        )
+    row.attempts = attempts
+    db.commit()
 
 
-def _clear_login_failures(key: str) -> None:
-    with _rate_limit_lock:
-        _login_attempts.pop(key, None)
-        _locked_until.pop(key, None)
+def _record_failed_login(db: Session, key: str) -> None:
+    now = datetime.now(timezone.utc)
+    row = _load_rate_limit(db, key)
+    if not row:
+        row = LoginRateLimit(rate_key=key, attempts=[])
+        db.add(row)
+    cutoff = (now - timedelta(seconds=_RATE_LIMIT_WINDOW_SECONDS)).timestamp()
+    attempts = [ts for ts in (row.attempts or []) if isinstance(ts, (int, float)) and ts >= cutoff]
+    attempts.append(now.timestamp())
+    row.attempts = attempts
+    if len(attempts) >= _RATE_LIMIT_MAX_ATTEMPTS:
+        row.locked_until = now + timedelta(seconds=_RATE_LIMIT_LOCK_SECONDS)
+    db.commit()
+
+
+def _clear_login_failures(db: Session, key: str) -> None:
+    row = _load_rate_limit(db, key)
+    if row:
+        db.delete(row)
+        db.commit()
 
 
 def _assign_role(db: Session, user: User, role_name: str, department_id=None, *, primary: bool = False) -> None:
@@ -203,11 +217,11 @@ def request_elevated_access(payload: RequestElevatedAccountRequest, db: Session 
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
     normalized_email = payload.email.lower().strip()
     rate_key = _rate_limit_key(request, normalized_email)
-    _enforce_login_rate_limit(rate_key)
+    _enforce_login_rate_limit(db, rate_key)
 
     user = db.scalar(select(User).where(User.email == normalized_email))
     if not user or not verify_password(payload.password, user.password_hash):
-        _record_failed_login(rate_key)
+        _record_failed_login(db, rate_key)
         record_audit(db, actor_id=user.id if user else None, action="LOGIN_FAILED", target_type="user", target_id=str(user.id) if user else normalized_email, details="Invalid credentials")
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
@@ -218,7 +232,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     if user.status != UserStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Account is {user.status.value.lower()}. Contact an administrator.")
 
-    _clear_login_failures(rate_key)
+    _clear_login_failures(db, rate_key)
     role_names = get_role_names(db, user)
     if payload.require_role_choice and len(role_names) > 1 and not payload.selected_role:
         raise HTTPException(
@@ -248,21 +262,22 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 def set_password_via_link(payload: SetPasswordRequest, db: Session = Depends(get_db)) -> dict:
     normalized_email = payload.email.lower().strip()
     now = datetime.now(timezone.utc)
+    token_hash = hash_setup_token(payload.token)
+    invalid_link = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User account not found.")
-
-    setup_row = db.scalar(
-        select(PasswordSetupToken)
-        .where(
-            PasswordSetupToken.user_id == user.id,
-            PasswordSetupToken.token == payload.token.strip(),
-            PasswordSetupToken.used_at.is_(None),
+    setup_row = None
+    if user:
+        setup_row = db.scalar(
+            select(PasswordSetupToken)
+            .where(
+                PasswordSetupToken.user_id == user.id,
+                PasswordSetupToken.token == token_hash,
+                PasswordSetupToken.used_at.is_(None),
+            )
+            .order_by(PasswordSetupToken.created_at.desc())
         )
-        .order_by(PasswordSetupToken.created_at.desc())
-    )
     if not setup_row:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
+        raise invalid_link
     exp = setup_row.expires_at.replace(tzinfo=timezone.utc) if setup_row.expires_at.tzinfo is None else setup_row.expires_at
     if exp < now:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password setup link is invalid or has expired.")
@@ -326,16 +341,25 @@ def get_my_profile(current_user: User = Depends(get_current_user), db: Session =
 
 @router.patch("/profile", response_model=StudentProfileOut)
 def update_my_profile(payload: StudentProfileUpdateRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> StudentProfileOut:
+    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+    immutable_detail = "Department and roll number are locked after the first save; contact a coordinator or admin."
+
+    if payload.department_id is not None:
+        if current_user.department_id is not None and payload.department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=immutable_detail)
+        if not db.get(Department, payload.department_id):
+            raise HTTPException(status_code=404, detail="Department not found.")
+        current_user.department_id = payload.department_id
+    if payload.roll_number is not None:
+        roll = payload.roll_number.strip()
+        if prof and prof.roll_number and roll != prof.roll_number:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=immutable_detail)
+
     if payload.full_name is not None:
         current_user.full_name = payload.full_name.strip()
     if payload.phone is not None:
         current_user.phone = payload.phone.strip()
-    if payload.department_id is not None:
-        if not db.get(Department, payload.department_id):
-            raise HTTPException(status_code=404, detail="Department not found.")
-        current_user.department_id = payload.department_id
 
-    prof = db.scalar(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
     if not prof:
         prof = StudentProfile(user_id=current_user.id, roll_number=(payload.roll_number or "").strip(), department_id=current_user.department_id)
         db.add(prof)

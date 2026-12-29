@@ -41,7 +41,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import { getRoleHome, hasAnyRole, type UserRole } from "@/lib/rbac";
+import { getRoleHome } from "@/lib/rbac";
 import { getMenuConfigForPath } from "@/lib/role-menus";
 import { useThemeCustomizer } from "@/components/theme-customizer";
 import { cn } from "@/lib/utils";
@@ -97,11 +97,11 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href={getRoleHome(role)}>
-                <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-xl">
+                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
                   <GraduationCap className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">College Project System</span>
+                  <span className="truncate font-semibold">Prakalp</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {menuCfg.roleTitle} Workspace
                   </span>
@@ -136,14 +136,14 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
                     asChild
                     isActive={isActive}
                     tooltip={item.label}
-                    className={
-                      isActive
-                        ? "bg-primary/10 text-primary font-medium hover:bg-primary/15 hover:text-primary"
-                        : ""
-                    }
+                    className={cn(
+                      "rounded-md border border-transparent transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50",
+                      isActive &&
+                        "border-border-strong bg-surface-muted font-medium text-sidebar-foreground shadow-xs hover:bg-surface-muted hover:text-sidebar-foreground"
+                    )}
                   >
-                    <Link href={href}>
-                      <Icon className={cn(isActive ? "text-primary" : "text-muted-foreground")} />
+                    <Link href={href} aria-current={isActive ? "page" : undefined}>
+                      <Icon className={cn(isActive ? "text-sidebar-foreground" : "text-muted-foreground")} />
                       <span>{item.label}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -173,7 +173,7 @@ function DashboardSidebarInner({ ...props }: React.ComponentProps<typeof Sidebar
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="text-destructive hover:text-destructive cursor-pointer"
+              className="cursor-pointer rounded-md text-destructive transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:ring-[3px] focus-visible:ring-destructive/40"
               tooltip="Logout"
               onClick={() => signOut({ callbackUrl: "/sign-in" })}
             >

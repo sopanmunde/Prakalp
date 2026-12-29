@@ -59,7 +59,7 @@ export interface ThemeCustomizerState {
 const DEFAULT_STATE: ThemeCustomizerState = {
   preset: "default",
   font: "Geist",
-  radius: "sm",
+  radius: "md",
   contentLayout: "full",
   scale: "md",
   sidebarVariant: "floating",

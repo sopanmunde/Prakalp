@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import login_as
 
 
-def test_student_open_registration_creates_active_student(client: TestClient) -> None:
+def test_student_registration_defaults_to_roster_verification(client: TestClient) -> None:
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -16,6 +16,23 @@ def test_student_open_registration_creates_active_student(client: TestClient) ->
             "full_name": "Meera Nair",
             "roll_number": "CSE-2026-099",
             "phone": "+919876543210",
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["user"]["primary_role"] == "STUDENT"
+    assert body["user"]["status"] == "PENDING"
+
+
+def test_explicit_roster_bypass_creates_active_student(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "bypass.student@prakalp.edu",
+            "password": "StrongPassword123!",
+            "full_name": "Rahul Verma",
+            "roll_number": "CSE-2026-098",
+            "verify_with_roster": False,
         },
     )
     assert response.status_code == 201, response.text
@@ -102,7 +119,7 @@ def test_rbac_role_matrix_on_admin_endpoints(client: TestClient) -> None:
     assert client.get("/api/v1/admin/users").status_code == 401
     assert client.get("/api/v1/admin/users", headers=student_headers).status_code == 403
     assert client.get("/api/v1/admin/users", headers=faculty_headers).status_code == 403
-    assert client.get("/api/v1/admin/users", headers=principal_headers).status_code == 200
+    assert client.get("/api/v1/admin/users", headers=principal_headers).status_code == 403
     assert client.get("/api/v1/admin/users", headers=admin_headers).status_code == 200
 
     payload = {

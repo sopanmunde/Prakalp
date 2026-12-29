@@ -308,7 +308,7 @@ export function DuplicateTopicPanel({ projects }: { projects: ProjectDto[] }) {
               </AlertDescription>
             </Alert>
           ) : (
-            <ItemGroup className="rounded-lg border border-amber-500/40 bg-amber-500/5">
+            <ItemGroup className="border-l-2 border-amber-500/60 pl-3">
               {matches.map((m, idx) => (
                 <React.Fragment key={m.id}>
                   <Item size="sm">
@@ -1018,7 +1018,7 @@ export function MarksPipelinePanel({
                     Documentation: 20,
                   }
                 ).map(([criterion, maxPts]) => (
-                  <Field key={criterion} className="rounded-lg border p-2.5">
+                  <Field key={criterion}>
                     <FieldLabel className="text-xs font-medium">
                       {criterion}
                     </FieldLabel>

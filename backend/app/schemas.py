@@ -40,7 +40,7 @@ class RegisterStudentRequest(BaseModel):
     department_id: uuid.UUID | None = None
     roll_number: str | None = Field(default=None, max_length=64)
     phone: str | None = Field(default=None, max_length=32)
-    verify_with_roster: bool = False
+    verify_with_roster: bool = True
 
 
 class RequestElevatedAccountRequest(BaseModel):
@@ -420,8 +420,91 @@ class DuplicateCandidateOut(BaseModel):
 
 
 class DuplicateResolveRequest(BaseModel):
-    action: Literal["MERGE", "SKIP", "CREATE_NEW"]
+    action: Literal["MERGE", "SKIP", "CREATE_NEW", "DELETE"]
     note: str | None = Field(default=None, max_length=500)
+
+
+class UploadErrorFixRequest(BaseModel):
+    full_name: str | None = Field(default=None, max_length=120)
+    email: str | None = Field(default=None, max_length=255)
+    roll_number: str | None = Field(default=None, max_length=64)
+    erp_id: str | None = Field(default=None, max_length=64)
+    department: str | None = Field(default=None, max_length=120)
+    class_name: str | None = Field(default=None, max_length=64)
+    semester: str | None = Field(default=None, max_length=32)
+    section: str | None = Field(default=None, max_length=16)
+    phone: str | None = Field(default=None, max_length=32)
+    role: str | None = Field(default=None, max_length=32)
+    designation: str | None = Field(default=None, max_length=100)
+    max_groups: int | None = Field(default=None, ge=1, le=50)
+    admission_status: str | None = Field(default=None, max_length=40)
+
+
+class BulkErrorActionRequest(BaseModel):
+    action: Literal["DELETE_ALL", "AUTO_TRIM_EMAILS", "APPLY_DEFAULTS"]
+    department: str | None = Field(default=None, max_length=120)
+    class_name: str | None = Field(default=None, max_length=64)
+    semester: str | None = Field(default=None, max_length=32)
+    section: str | None = Field(default=None, max_length=16)
+    role: str | None = Field(default=None, max_length=32)
+
+
+class BulkDeleteUsersRequest(BaseModel):
+    user_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class DirectoryUserUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, max_length=120)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=32)
+    department: str | None = Field(default=None, max_length=120)
+    class_name: str | None = Field(default=None, max_length=64)
+    semester: str | None = Field(default=None, max_length=32)
+    section: str | None = Field(default=None, max_length=16)
+    roll_number: str | None = Field(default=None, max_length=64)
+    erp_id: str | None = Field(default=None, max_length=64)
+    designation: str | None = Field(default=None, max_length=100)
+    max_groups: int | None = Field(default=None, ge=1, le=50)
+    admission_status: str | None = Field(default=None, max_length=40)
+
+
+class DirectoryUserCreateRequest(BaseModel):
+    role: Literal["STUDENT", "FACULTY"] = "STUDENT"
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=255)
+    phone: str | None = Field(default=None, max_length=32)
+    department: str | None = Field(default=None, max_length=120)
+    class_name: str | None = Field(default=None, max_length=64)
+    semester: str | None = Field(default=None, max_length=32)
+    section: str | None = Field(default=None, max_length=16)
+    roll_number: str | None = Field(default=None, max_length=64)
+    erp_id: str | None = Field(default=None, max_length=64)
+    designation: str | None = Field(default=None, max_length=100)
+    max_groups: int = Field(default=4, ge=1, le=50)
+    admission_status: str = Field(default="REGULAR", max_length=40)
+
+
+class DirectoryUserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    full_name: str
+    email: str
+    phone: str | None = None
+    role: str
+    roles: list[str] = []
+    status: str
+    department_id: uuid.UUID | None = None
+    department_code: str | None = None
+    department_name: str | None = None
+    roll_number: str | None = None
+    erp_id: str | None = None
+    class_name: str | None = None
+    semester: str | None = None
+    section: str | None = None
+    designation: str | None = None
+    max_groups: int | None = None
+    admission_status: str | None = None
+    created_at: datetime
 
 
 class UploadBatchOut(BaseModel):
@@ -446,6 +529,7 @@ class UploadBatchDetailOut(UploadBatchOut):
     preview_rows: list[dict] = []
     errors: list[UploadErrorOut] = []
     duplicates: list[DuplicateCandidateOut] = []
+    summary_breakdown: dict | None = None
 
 
 class MarksVisibilityOut(BaseModel):

@@ -672,9 +672,108 @@ export interface DuplicateCandidateDto {
   resolution_note?: string | null;
 }
 
+export interface UploadBatchBucketDto {
+  department: string;
+  class_name: string;
+  section: string;
+  semester: string;
+  students: number;
+  faculty: number;
+  total: number;
+}
+
+export interface UploadBatchSummaryBreakdownDto {
+  students: number;
+  faculty: number;
+  departments: string[];
+  classes: string[];
+  sections: string[];
+  semesters: string[];
+  auto_create_departments: string[];
+  buckets: UploadBatchBucketDto[];
+}
+
+export interface DirectoryUserDto {
+  id: string;
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  role: string;
+  roles: string[];
+  status: string;
+  department_id?: string | null;
+  department_code?: string | null;
+  department_name?: string | null;
+  roll_number?: string | null;
+  erp_id?: string | null;
+  class_name?: string | null;
+  semester?: string | null;
+  section?: string | null;
+  designation?: string | null;
+  max_groups?: number | null;
+  admission_status?: string | null;
+  created_at: string;
+}
+
+export interface UploadErrorFixPayload {
+  full_name?: string;
+  email?: string;
+  roll_number?: string;
+  erp_id?: string;
+  department?: string;
+  class_name?: string;
+  semester?: string;
+  section?: string;
+  phone?: string;
+  role?: string;
+  designation?: string;
+  max_groups?: number;
+  admission_status?: string;
+}
+
+export interface DirectoryUserCreatePayload {
+  role: "STUDENT" | "FACULTY";
+  full_name: string;
+  email: string;
+  phone?: string;
+  department?: string;
+  class_name?: string;
+  semester?: string;
+  section?: string;
+  roll_number?: string;
+  erp_id?: string;
+  designation?: string;
+  max_groups?: number;
+  admission_status?: string;
+}
+
+export interface DirectoryUserUpdatePayload {
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  department?: string;
+  class_name?: string;
+  semester?: string;
+  section?: string;
+  roll_number?: string;
+  erp_id?: string;
+  designation?: string;
+  max_groups?: number;
+  admission_status?: string;
+}
+
+export interface BulkErrorActionPayload {
+  action: "DELETE_ALL" | "AUTO_TRIM_EMAILS" | "APPLY_DEFAULTS";
+  department?: string;
+  class_name?: string;
+  semester?: string;
+  section?: string;
+  role?: string;
+}
+
 export interface UploadBatchDto {
   id: string;
-  import_type: "STUDENT" | "FACULTY";
+  import_type: "STUDENT" | "FACULTY" | "MIXED";
   file_name: string;
   academic_year_id?: string | null;
   status: string;
@@ -693,6 +792,7 @@ export interface UploadBatchDetailDto extends UploadBatchDto {
   preview_rows: Record<string, unknown>[];
   errors: UploadErrorDto[];
   duplicates: DuplicateCandidateDto[];
+  summary_breakdown?: UploadBatchSummaryBreakdownDto | null;
 }
 
 export interface MarksVisibilityDto {
@@ -774,13 +874,70 @@ export const cpmsApi = {
   },
   listImportBatches: () => apiFetch<UploadBatchDto[]>("/admin/imports/batches"),
   getImportBatch: (batchId: string) => apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}`),
-  resolveDuplicate: (candidateId: string, payload: { action: "MERGE" | "SKIP" | "CREATE_NEW"; note?: string }) =>
+  deleteImportBatch: (batchId: string) =>
+    apiFetch<{ deleted: boolean; id: string; file_name: string }>(`/admin/imports/batches/${batchId}`, {
+      method: "DELETE",
+    }),
+  fixImportError: (batchId: string, errorId: string, payload: UploadErrorFixPayload) =>
+    apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}/errors/${errorId}/fix`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteImportError: (batchId: string, errorId: string) =>
+    apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}/errors/${errorId}`, {
+      method: "DELETE",
+    }),
+  bulkActionImportErrors: (batchId: string, payload: BulkErrorActionPayload) =>
+    apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}/errors/bulk-action`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updatePreviewRow: (batchId: string, rowNumber: number, payload: UploadErrorFixPayload) =>
+    apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}/rows/${rowNumber}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deletePreviewRow: (batchId: string, rowNumber: number) =>
+    apiFetch<UploadBatchDetailDto>(`/admin/imports/batches/${batchId}/rows/${rowNumber}`, {
+      method: "DELETE",
+    }),
+  resolveDuplicate: (candidateId: string, payload: { action: "MERGE" | "SKIP" | "CREATE_NEW" | "DELETE"; note?: string }) =>
     apiFetch<DuplicateCandidateDto>(`/admin/imports/duplicates/${candidateId}/resolve`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   confirmImportBatch: (batchId: string) =>
     apiFetch<UploadBatchDto>(`/admin/imports/batches/${batchId}/confirm`, { method: "POST", body: JSON.stringify({}) }),
+  listDirectoryUsers: (params?: { role?: string; department?: string; class_name?: string; section?: string; semester?: string; q?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.role) qs.set("role", params.role);
+    if (params?.department) qs.set("department", params.department);
+    if (params?.class_name) qs.set("class_name", params.class_name);
+    if (params?.section) qs.set("section", params.section);
+    if (params?.semester) qs.set("semester", params.semester);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<DirectoryUserDto[]>(`/admin/directory${suffix}`);
+  },
+  deleteUser: (userId: string) =>
+    apiFetch<{ deleted: boolean; id: string; email: string }>(`/admin/users/${userId}`, {
+      method: "DELETE",
+    }),
+  createDirectoryUser: (payload: DirectoryUserCreatePayload) =>
+    apiFetch<DirectoryUserDto>("/admin/directory", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateDirectoryUser: (userId: string, payload: DirectoryUserUpdatePayload) =>
+    apiFetch<DirectoryUserDto>(`/admin/directory/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  bulkDeleteUsers: (userIds: string[]) =>
+    apiFetch<{ deleted_count: number; deleted_ids: string[]; skipped: { id: string; reason: string }[] }>("/admin/users/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ user_ids: userIds }),
+    }),
   updateFacultyProfile: (userId: string, payload: { faculty_code?: string; designation?: string; employment_status?: string; max_groups: number }) =>
     apiFetch<{ id: string; user_id: string; max_groups: number }>(`/admin/faculty/${userId}/profile`, {
       method: "PATCH",

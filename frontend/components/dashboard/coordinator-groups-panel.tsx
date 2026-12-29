@@ -429,7 +429,7 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
 
           {activeGroup && (
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-              <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-3">
                   <SquircleIcon icon={Users} tone="emerald" size="md" />
                   <div>
@@ -457,7 +457,7 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
                       <div
                         key={p.id}
                         onClick={() => setSelectedPropId(p.id)}
-                        className={`cursor-pointer rounded-xl border p-3 transition-colors ${selectedPropId === p.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}
+                        className={`cursor-pointer border-b border-border/60 py-3 transition-colors last:border-b-0 ${selectedPropId === p.id ? "border-l-2 border-l-primary bg-surface-muted/40 pl-3" : "px-1 hover:bg-surface-muted/30"}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -470,7 +470,7 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
                       </div>
                     ))
                   )}
-                  <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                  <div className="space-y-2 border-t border-border/60 pt-3">
                     <p className="text-xs font-medium">Proposal Verification Checklist</p>
                     <div className="grid gap-2 sm:grid-cols-2 text-xs">
                       <label className="flex items-center gap-2 cursor-pointer">
@@ -499,7 +499,7 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
 
                 <TabsContent value="guide" className="mt-4 space-y-3">
                   {activeGroup.guide_preferences && activeGroup.guide_preferences.length > 0 && (
-                    <div className="rounded-lg border bg-muted/20 p-3 text-xs">
+                    <div className="border-b border-border/60 pb-3 text-xs">
                       <p className="font-medium text-muted-foreground">Student Guide Preferences</p>
                       <p className="mt-1">
                         {activeGroup.guide_preferences.map((gp) => `#${gp.preference_order} ${gp.faculty_name}`).join(" · ")}
@@ -530,7 +530,7 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
                     <FieldLabel className="text-xs">New Edit Deadline</FieldLabel>
                     <Input type="datetime-local" value={newDeadline} onChange={(e) => setNewDeadline(e.target.value)} />
                   </Field>
-                  <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="flex items-center justify-between border-y border-border/60 py-3">
                     <div className="flex items-center gap-2 text-xs font-medium">
                       <CalendarClock className="size-4 text-primary" />
                       Reopen Editing Window
@@ -561,12 +561,12 @@ export function CoordinatorGroupsPanel({ groups, facultyGuides, onRefresh }: Coo
               Suggestions balance current faculty workload, max group capacity, and student preferences. Confirm each allocation individually.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-96 space-y-2 overflow-y-auto py-2">
+          <div className="max-h-96 divide-y divide-border/60 overflow-y-auto py-2">
             {suggestions.length === 0 ? (
               <EmptyState title="No unassigned groups found" description="All scoped groups already have a primary Faculty Guide assigned." compact />
             ) : (
               suggestions.map((s) => (
-                <div key={s.group_id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div key={s.group_id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-0.5 text-xs">
                     <p className="font-semibold text-sm">{s.group_name}</p>
                     <p className="text-muted-foreground">{s.reason}</p>

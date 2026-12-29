@@ -231,9 +231,17 @@ def list_eligible_students(
     department_id: uuid.UUID | None = None,
     class_name: str | None = None,
     section: str | None = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("STUDENT", "COORDINATOR", "HOD", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[EligibleStudentOut]:
+    scoped = get_scoped_department_ids(db, current_user)
+    if scoped is not None:
+        if department_id is not None and department_id not in scoped:
+            raise HTTPException(status_code=403, detail="Department out of scope.")
+        allowed_depts = {department_id} if department_id is not None else scoped
+    else:
+        allowed_depts = {department_id} if department_id is not None else None
+
     active_cycle = _get_active_cycle(db)
     reserved_stmt = select(GroupMember.user_id)
     if active_cycle:
@@ -246,14 +254,14 @@ def list_eligible_students(
     student_user_ids = set(
         db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == student_role.id)).all()
     )
-    users = list(
-        db.scalars(
-            select(User)
-            .options(selectinload(User.student_profile), selectinload(User.department))
-            .where(User.id.in_(student_user_ids), User.status == UserStatus.ACTIVE)
-            .order_by(User.full_name.asc())
-        ).all()
+    user_stmt = (
+        select(User)
+        .options(selectinload(User.student_profile), selectinload(User.department))
+        .where(User.id.in_(student_user_ids), User.status == UserStatus.ACTIVE)
     )
+    if allowed_depts is not None:
+        user_stmt = user_stmt.where(User.department_id.in_(allowed_depts))
+    users = list(db.scalars(user_stmt.order_by(User.full_name.asc())).all())
 
     out: list[EligibleStudentOut] = []
     ql = q.strip().lower() if q else None
@@ -307,21 +315,29 @@ def list_unassigned_students(
 def list_faculty_guides(
     department_id: uuid.UUID | None = None,
     q: str | None = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("STUDENT", "COORDINATOR", "HOD", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[FacultyGuideOut]:
+    scoped = get_scoped_department_ids(db, current_user)
+    if scoped is not None:
+        if department_id is not None and department_id not in scoped:
+            raise HTTPException(status_code=403, detail="Department out of scope.")
+        allowed_depts = {department_id} if department_id is not None else scoped
+    else:
+        allowed_depts = {department_id} if department_id is not None else None
+
     fac_role = db.scalar(select(Role).where(Role.name == "FACULTY"))
     if not fac_role:
         return []
     fac_ids = set(db.scalars(select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == fac_role.id)).all())
-    faculty_users = list(
-        db.scalars(
-            select(User)
-            .options(selectinload(User.department))
-            .where(User.id.in_(fac_ids), User.status == UserStatus.ACTIVE)
-            .order_by(User.full_name.asc())
-        ).all()
+    fac_stmt = (
+        select(User)
+        .options(selectinload(User.department))
+        .where(User.id.in_(fac_ids), User.status == UserStatus.ACTIVE)
     )
+    if allowed_depts is not None:
+        fac_stmt = fac_stmt.where(User.department_id.in_(allowed_depts))
+    faculty_users = list(db.scalars(fac_stmt.order_by(User.full_name.asc())).all())
     counts = dict(
         db.execute(
             select(GuideAllocation.faculty_id, func.count(GuideAllocation.id))
@@ -355,23 +371,6 @@ def list_faculty_guides(
             )
         )
     return out
-
-
-@router.get("/unassigned-students", response_model=list[EligibleStudentOut])
-def list_unassigned_students(
-    department_id: uuid.UUID | None = None,
-    q: str | None = None,
-    current_user: User = Depends(require_roles("COORDINATOR", "HOD", "ADMIN")),
-    db: Session = Depends(get_db),
-) -> list[EligibleStudentOut]:
-    scoped = get_scoped_department_ids(db, current_user)
-    target_dept = department_id
-    if scoped is not None:
-        if target_dept is not None and target_dept not in scoped:
-            raise HTTPException(status_code=403, detail="Department out of scope.")
-        if target_dept is None and scoped:
-            target_dept = next(iter(scoped))
-    return list_eligible_students(q=q, department_id=target_dept, current_user=current_user, db=db)
 
 
 @router.post("/auto-assign-suggest", response_model=list[GuideAutoAssignSuggestionOut])

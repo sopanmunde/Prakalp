@@ -20,6 +20,9 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import {
   Dialog,
@@ -250,19 +253,18 @@ export function GovernanceWorkflow({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+      <Card className="gap-0 py-0 shadow-xs">
+        <CardHeader className="space-y-0.5 px-5 pt-5 pb-0">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
             <ShieldCheck className="size-4 text-primary" />
             Governance Workflow
-          </h3>
-          <p className="text-xs text-muted-foreground">
+          </CardTitle>
+          <CardDescription className="text-xs">
             Department-scoped action queues for group approval, guide allocation,
             proposal review, locking, and publication.
-          </p>
-        </div>
-        <Card className="shadow-xs">
-          <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4">
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
           <DashboardStatCard
             title="Groups awaiting approval"
             value={draftGroups.length}
@@ -284,8 +286,7 @@ export function GovernanceWorkflow({
             icon={Send}
           />
         </CardContent>
-        </Card>
-      </div>
+      </Card>
 
       {noQueues && (
         <EmptyState
@@ -308,7 +309,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {draftGroups.map((group, idx) => (
                 <React.Fragment key={group.id}>
                   <Item size="sm">
@@ -371,7 +372,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {guideApprovals.map(({ group, allocation }, idx) => (
                 <React.Fragment key={allocation.id}>
                   <Item size="sm">
@@ -425,7 +426,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {missingGuides.map((group, idx) => {
                 const pending = pendingGuides(group);
                 return (
@@ -506,7 +507,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {hodReviewProjects.map((project, idx) => (
                 <React.Fragment key={project.id}>
                   <Item size="sm">
@@ -565,7 +566,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {readyToLockProjects.map((project, idx) => (
                 <React.Fragment key={project.id}>
                   <Item size="sm">
@@ -618,7 +619,7 @@ export function GovernanceWorkflow({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {publishProjects.map((project, idx) => (
                 <React.Fragment key={project.id}>
                   <Item size="sm">

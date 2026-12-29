@@ -7,7 +7,7 @@
   "observability": { "enabled": true },
   "vars": {
     "APP_ENV": "production",
-    "CORS_ORIGINS": "https://REPLACE_WITH_VERCEL_DOMAIN.vercel.app",
+    "CORS_ORIGINS": "${CORS_ORIGINS}",
     "JWT_ALGORITHM": "HS256",
     "JWT_EXPIRE_MINUTES": "1440",
     "AUTO_INIT_DB": "false",

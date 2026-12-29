@@ -173,11 +173,11 @@ export function StudentWelcomeBanner({
   primaryGroup,
 }: StudentWelcomeBannerProps) {
   return (
-    <Card className="group relative gap-0 overflow-hidden border-border/80 bg-card py-0 shadow-xs">
-      {/* Subtle ambient grid accent */}
+    <Card className="group relative gap-0 overflow-hidden border-border bg-card py-0 shadow-xs">
+      {/* Subtle ambient accent matching AdminCN LAB tokens */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.08),transparent_55%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--chart-2)_12%,transparent),transparent_55%)]"
       />
 
       <CardContent className="relative flex flex-col justify-between gap-3 px-5 py-0 sm:px-6 lg:flex-row lg:items-stretch">

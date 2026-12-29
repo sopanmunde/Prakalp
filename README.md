@@ -6,8 +6,8 @@ Role-governed academic project management platform built with **Next.js 16 (App 
 
 | Role | Code | Permissions |
 |---|---|---|
-| **Admin** | `ADMIN` | Full platform governance, user provisioning, approve/reject Principal & Faculty requests, mentor assignment, audit logs |
-| **Principal** | `PRINCIPAL` | Institution-wide analytics, group oversight, assign Faculty/Mentors, review & approve proposals |
+| **Admin** | `ADMIN` | Full platform governance, user provisioning, approve/reject Principal & Faculty requests, mentor assignment, user list, audit logs |
+| **Principal** | `PRINCIPAL` | Final institution-wide figures only: analytics, reports and result publication. No user list or audit logs |
 | **Faculty / Mentor** | `FACULTY` | View assigned student groups, inspect AI originality reports, approve or request revisions on proposals |
 | **Student (In Groups)** | `STUDENT` | Open self-registration, create/join 1–4 member groups via join code, manage team & proposals, run AI abstract checks, submit for review |
 
@@ -84,8 +84,10 @@ Supabase provides a standard PostgreSQL database; no Supabase client or RLS setu
 5. Optionally seed roles/settings (without demo data) via `backend/app/seed.py`. Note that uploaded proposal files are stored on local disk (`backend/uploads/proposals`), so hosted deployments need persistent storage or object storage.
 
 ## Seeded Demo Accounts (Local Dev)
-All seeded accounts share the dev password `Password123!`:
+All seeded accounts share the dev password `Password123!`, **for local development only** — never use it in a hosted or production environment.
 - **Admin:** `admin@prakalp.edu` (`/dashboard/admin`)
 - **Principal:** `principal@prakalp.edu` (`/dashboard/principal`)
-- **Faculty / Mentor:** `mentor@prakalp.edu` (`/dashboard/mentor`)
+- **Faculty / Mentor:** `faculty@prakalp.edu` (`/dashboard/mentor`)
 - **Student (Alpha Neural Builders):** `student@prakalp.edu` (`/dashboard/student`)
+
+Additional seeded accounts: `hod.cse@prakalp.edu`, `hod.ece@prakalp.edu`, `coordinator.cse@prakalp.edu`, `faculty2@prakalp.edu`, `faculty3@prakalp.edu`, `student2@prakalp.edu`, `student3@prakalp.edu`, `student4@prakalp.edu`.

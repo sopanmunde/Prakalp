@@ -1136,7 +1136,7 @@ export function AcademicYearsBatchesPanel({
             compact
           />
         ) : (
-          <ItemGroup className="rounded-lg border">
+          <ItemGroup>
             {years.map((y, idx) => (
               <React.Fragment key={y.id}>
                 <Item size="sm">
@@ -1214,7 +1214,7 @@ export function AcademicYearsBatchesPanel({
         {batches.length === 0 ? (
           <EmptyState title="No batches configured" compact />
         ) : (
-          <ItemGroup className="rounded-lg border">
+          <ItemGroup>
             {batches.map((b, idx) => {
               const dName =
                 departments.find((d) => d.id === b.department_id)?.code ??

@@ -10,6 +10,9 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -169,27 +172,23 @@ export function GroupsPanel({
   }
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+    <Card className="gap-0 py-0 shadow-xs">
+      <CardHeader className="space-y-0.5 px-5 pt-5 pb-0">
+        <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <Users className="size-4 text-primary" />
           Student Project Groups
-        </h3>
-        <p className="text-xs text-muted-foreground">
+        </CardTitle>
+        <CardDescription className="text-xs">
           {isStudent
             ? "Collaborate inside your assigned project group (up to 4 members)"
             : "Monitor student teams, group sizes, join codes, and faculty mentor assignments"}
-        </p>
-      </div>
+        </CardDescription>
+      </CardHeader>
 
-      <Card className="shadow-xs">
-        <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4 p-5">
         {isStudent && groups.length === 0 && (
-          <div className="grid gap-4 md:grid-cols-2">
-            <form
-              onSubmit={handleCreateGroup}
-              className="rounded-lg border p-4"
-            >
+          <div className="grid gap-6 md:grid-cols-2 md:divide-x md:divide-border/60">
+            <form onSubmit={handleCreateGroup}>
               <FieldGroup className="gap-3">
                 <Field>
                   <FieldLabel htmlFor="quick-create-group">
@@ -214,7 +213,7 @@ export function GroupsPanel({
               </FieldGroup>
             </form>
 
-            <form onSubmit={handleJoinGroup} className="rounded-lg border p-4">
+            <form onSubmit={handleJoinGroup} className="md:pl-6">
               <FieldGroup className="gap-3">
                 <Field>
                   <FieldLabel htmlFor="quick-join-code">
@@ -382,11 +381,12 @@ export function GroupsPanel({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <span className="rounded-md border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-end gap-2 text-xs font-medium text-muted-foreground">
+                      <span className="tabular-nums">
                         {group.members.length}/{group.max_members} Members
                       </span>
-                      <span className="rounded-md border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      <span className="text-muted-foreground/40" aria-hidden="true">·</span>
+                      <span>
                         {group.status.replaceAll("_", " ")}
                       </span>
                     </div>
@@ -473,7 +473,6 @@ export function GroupsPanel({
           }
         }}
       />
-      </Card>
-    </div>
+    </Card>
   );
 }

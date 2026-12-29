@@ -1,8 +1,10 @@
 """Application settings loaded from environment variables or root .env."""
 
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import List
+from urllib.parse import urlparse
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +30,17 @@ def _normalize_database_url(url: str) -> str:
     return url
 
 
+_LOCAL_DB_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres", "db"})
+
+
+def _is_local_database(url: str) -> bool:
+    """Treat SQLite files and loopback/container database hosts as local."""
+    if url.startswith("sqlite"):
+        return True
+    host = urlparse(url).hostname
+    return host is not None and host.lower() in _LOCAL_DB_HOSTS
+
+
 class Settings(BaseSettings):
     """Runtime configuration for Prakalp FastAPI service."""
 
@@ -41,12 +54,13 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://prakalp:prakalp_dev@localhost:5435/prakalp"
     )
-    jwt_secret: str = "dev-only-change-this-secret-at-least-32-chars"
+    jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
-    cors_origins: str = "http://localhost:3000,https://prakalp-delta.vercel.app"
-    auto_init_db: bool = False
-    auto_seed_demo: bool = False
+    cors_origins: str = "http://localhost,https://prakalp-delta.vercel.app"
+    trusted_proxy_ips: str = ""
+    auto_init_db: bool | None = None
+    auto_seed_demo: bool | None = None
 
     @field_validator("database_url", mode="before")
     @classmethod
@@ -56,16 +70,30 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_security_settings(self) -> "Settings":
         env = (self.app_env or "development").strip().lower()
+        is_dev = env in {"dev", "development", "local", ""}
         secret = (self.jwt_secret or "").strip()
-        if env in {"prod", "production"}:
-            if len(secret) < 32 or secret.lower() in _WEAK_SECRETS:
-                raise ValueError("JWT_SECRET must be a strong secret (>=32 chars) in production.")
-            if self.auto_seed_demo:
-                raise ValueError("AUTO_SEED_DEMO must be false in production.")
-        else:
-            if len(secret) < 16:
+        self.auto_init_db = is_dev if self.auto_init_db is None else self.auto_init_db
+        self.auto_seed_demo = is_dev if self.auto_seed_demo is None else self.auto_seed_demo
+        if is_dev:
+            if not _is_local_database(self.database_url):
+                raise ValueError(
+                    "APP_ENV=development is not allowed against a non-local database; "
+                    "use a local database or set APP_ENV=production."
+                )
+            if not secret or secret.lower() in _WEAK_SECRETS:
+                self.jwt_secret = secrets.token_urlsafe(32)
+            elif len(secret) < 16:
                 raise ValueError("JWT_SECRET is too short.")
+        else:
+            if len(secret) < 32 or secret.lower() in _WEAK_SECRETS:
+                raise ValueError("JWT_SECRET must be provided (>=32 random chars) outside development.")
+            if self.auto_seed_demo:
+                raise ValueError("AUTO_SEED_DEMO must be false outside development.")
         return self
+
+    @property
+    def trusted_proxy_hosts(self) -> set[str]:
+        return {host.strip() for host in self.trusted_proxy_ips.split(",") if host.strip()}
 
     @property
     def cors_origin_list(self) -> List[str]:

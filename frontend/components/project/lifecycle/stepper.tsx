@@ -1,20 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronLeft, ChevronRight, Layers } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  Timeline,
-  TimelineDate,
-  TimelineHeader,
-  TimelineIndicator,
-  TimelineItem,
-  TimelineSeparator,
-  TimelineTitle,
-} from "@/components/reui/timeline";
 import {
   Tooltip,
   TooltipContent,
@@ -22,7 +13,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { SquircleIcon } from "@/components/dashboard/shared/icon-badge";
 
 export const LIFECYCLE_STAGES = [
   { id: 0, label: "Setup", responsible: "Admin", description: "Institution setup, departments, and academic years" },
@@ -50,15 +40,27 @@ export const STAGE_STATUS_LABELS: Record<string, string> = {
 };
 
 const STAGE_BADGE_STYLES: Record<string, string> = {
-  "not-started": "bg-muted text-muted-foreground",
-  "in-progress": "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30",
-  "pending-review": "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
-  approved: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-  "changes-requested": "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
-  overdue: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
-  locked: "bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30",
-  published: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-  closed: "bg-muted text-muted-foreground",
+  "not-started": "border-border bg-surface-muted text-muted-foreground",
+  "in-progress": "border-[var(--chart-2)]/30 bg-[var(--chart-2)]/12 text-[var(--chart-2)]",
+  "pending-review": "border-[var(--chart-4)]/30 bg-[var(--chart-4)]/12 text-[var(--chart-4)]",
+  approved: "border-[var(--chart-1)]/30 bg-[var(--chart-1)]/12 text-[var(--chart-1)]",
+  "changes-requested": "border-destructive/30 bg-destructive/12 text-destructive",
+  overdue: "border-destructive/30 bg-destructive/12 text-destructive",
+  locked: "border-[var(--chart-4)]/30 bg-[var(--chart-4)]/12 text-[var(--chart-4)]",
+  published: "border-[var(--chart-1)]/30 bg-[var(--chart-1)]/12 text-[var(--chart-1)]",
+  closed: "border-border bg-surface-muted text-muted-foreground",
+};
+
+const STAGE_TILE_STYLES: Record<string, string> = {
+  "not-started": "bg-surface-muted text-muted-foreground",
+  "in-progress": "bg-[var(--chart-2)]/15 text-[var(--chart-2)]",
+  "pending-review": "bg-[var(--chart-4)]/15 text-[var(--chart-4)]",
+  approved: "bg-[var(--chart-1)]/15 text-[var(--chart-1)]",
+  "changes-requested": "bg-destructive/15 text-destructive",
+  overdue: "bg-destructive/15 text-destructive",
+  locked: "bg-[var(--chart-4)]/15 text-[var(--chart-4)]",
+  published: "bg-[var(--chart-1)]/15 text-[var(--chart-1)]",
+  closed: "bg-surface-muted text-muted-foreground",
 };
 
 interface LifecycleStepperProps {
@@ -75,9 +77,7 @@ export function ProjectLifecycleStepper({
   const clampedStage = Math.max(0, Math.min(LIFECYCLE_STAGES.length - 1, currentStage));
   const [selectedStage, setSelectedStage] = React.useState<number>(clampedStage);
   const progressValue = Math.round(((clampedStage + 1) / LIFECYCLE_STAGES.length) * 100);
-  const currentMeta = LIFECYCLE_STAGES[clampedStage];
-  const currentStatus = stageStatuses[currentMeta.id] ?? "in-progress";
-  const inspectedMeta = LIFECYCLE_STAGES[selectedStage] ?? currentMeta;
+  const inspectedMeta = LIFECYCLE_STAGES[selectedStage] ?? LIFECYCLE_STAGES[clampedStage];
   const inspectedStatus =
     stageStatuses[inspectedMeta.id] ??
     (selectedStage < clampedStage
@@ -86,45 +86,41 @@ export function ProjectLifecycleStepper({
         ? "in-progress"
         : "not-started");
 
-  return (
-    <div className={cn("space-y-3", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-0.5">
-          <h3 className="text-base font-semibold tracking-tight">Project Lifecycle</h3>
-          <p className="text-xs text-muted-foreground">
-            Current: {currentMeta.label} ({currentMeta.responsible})
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className={cn("text-xs", STAGE_BADGE_STYLES[currentStatus])}>
-            {STAGE_STATUS_LABELS[currentStatus] ?? currentStatus}
-          </Badge>
-          <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-            Stage {clampedStage + 1}/{LIFECYCLE_STAGES.length}
-          </Badge>
-        </div>
-      </div>
+  const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setSelectedStage(Math.min(LIFECYCLE_STAGES.length - 1, idx + 1));
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setSelectedStage(Math.max(0, idx - 1));
+    }
+  };
 
-      <Card className="border-border py-0 shadow-xs">
-        <CardContent className="space-y-5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">
-              Click any stage below to inspect owner &amp; criteria
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-semibold text-foreground">
+  return (
+    <Card className={cn("gap-0 border-border py-0 shadow-xs", className)}>
+      <CardHeader className="px-5 pt-5 pb-0">
+        <CardTitle className="text-base font-semibold tracking-tight text-foreground">
+          Project Lifecycle
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent className="space-y-5 p-5">
+          {/* Progress header */}
+          <div className="flex flex-wrap items-center justify-end gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono font-semibold text-foreground tabular-nums">
                 {progressValue}% Complete
               </span>
-              <Progress value={progressValue} className="hidden h-1.5 w-24 sm:block" />
+              <Progress value={progressValue} className="hidden h-1.5 w-28 sm:block" />
             </div>
           </div>
 
-          {/* Interactive ReUI Horizontal Timeline on Desktop / Grid on Mobile */}
-          <TooltipProvider>
-            <Timeline
-              value={clampedStage + 1}
-              orientation="horizontal"
-              className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:flex lg:items-start lg:gap-0"
+          {/* 8-Stage Responsive Rail */}
+          <TooltipProvider delayDuration={150}>
+            <div
+              role="tablist"
+              aria-label="Project Lifecycle Stages"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8"
             >
               {LIFECYCLE_STAGES.map((stage, idx) => {
                 const isCompleted = idx < clampedStage;
@@ -135,91 +131,106 @@ export function ProjectLifecycleStepper({
                   (isCompleted ? "approved" : isCurrent ? "in-progress" : "not-started");
 
                 return (
-                  <TimelineItem
-                    key={stage.id}
-                    step={idx + 1}
-                    className="group/item cursor-pointer lg:flex-1 lg:not-last:pe-2"
-                    onClick={() => setSelectedStage(idx)}
-                  >
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setSelectedStage(idx);
-                            }
-                          }}
-                          className={cn(
-                            "rounded-xl border p-2.5 transition-all duration-150 lg:rounded-lg lg:border-0 lg:p-1.5",
-                            isSelected
-                              ? "border-primary/50 bg-primary/[0.06]"
-                              : "border-border/80 hover:border-primary/30 hover:bg-muted/40"
-                          )}
-                        >
-                          <TimelineHeader className="lg:pr-1">
-                            <TimelineSeparator className="hidden lg:block group-data-[completed]/item:bg-emerald-500/70" />
-                            <TimelineIndicator
-                              className={cn(
-                                "hidden lg:flex size-6 items-center justify-center text-[10px] font-semibold transition-all group-hover/item:scale-110",
-                                isCompleted &&
-                                  "border-emerald-500 bg-emerald-500 text-white shadow-xs",
-                                isCurrent &&
-                                  "border-primary bg-primary text-primary-foreground ring-4 ring-primary/20 shadow-sm",
-                                !isCompleted &&
-                                  !isCurrent &&
-                                  "border-border bg-muted text-muted-foreground",
-                                isSelected && !isCurrent && "ring-2 ring-primary/40"
-                              )}
-                            >
-                              {isCompleted ? <Check className="size-3.5" /> : idx + 1}
-                            </TimelineIndicator>
-                            <TimelineDate className="mb-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                              0{idx + 1} · {stage.responsible.split("/")[0].trim()}
-                            </TimelineDate>
-                            <TimelineTitle
-                              className={cn(
-                                "text-xs font-semibold leading-snug",
-                                isSelected ? "text-primary" : "text-foreground"
-                              )}
-                            >
-                              {stage.label}
-                            </TimelineTitle>
-                          </TimelineHeader>
+                  <Tooltip key={stage.id}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setSelectedStage(idx)}
+                        onKeyDown={(e) => handleKeyDown(e, idx)}
+                        className={cn(
+                          "group flex min-w-0 flex-col gap-2.5 rounded-lg p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                          isSelected
+                            ? "bg-surface-muted"
+                            : "hover:bg-surface-muted/60"
+                        )}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-transform duration-150 group-hover:scale-105",
+                              isCompleted &&
+                                "bg-[var(--chart-1)] text-primary-foreground",
+                              isCurrent &&
+                                "bg-[var(--chart-2)] text-white ring-4 ring-[var(--chart-2)]/20",
+                              !isCompleted &&
+                                !isCurrent &&
+                                "bg-surface-muted text-muted-foreground"
+                            )}
+                          >
+                            {isCompleted ? <Check className="size-3.5" /> : idx + 1}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "h-[2px] flex-1 rounded-full transition-colors",
+                              isCompleted || isCurrent
+                                ? "bg-[var(--chart-1)]/55"
+                                : "bg-border"
+                            )}
+                          />
                         </div>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p className="font-medium">{stage.label} · {stage.responsible}</p>
-                        <p className="text-xs opacity-90">{stage.description}</p>
-                        <p className="text-xs opacity-75">
-                          Status: {STAGE_STATUS_LABELS[status] ?? status}
-                        </p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TimelineItem>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                            0{idx + 1} · {stage.responsible.split("/")[0].trim()}
+                          </p>
+                          <p
+                            className={cn(
+                              "truncate text-xs font-semibold leading-snug",
+                              isSelected || isCurrent
+                                ? "text-foreground"
+                                : "text-foreground/80"
+                            )}
+                          >
+                            {stage.label}
+                          </p>
+                        </div>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs">
+                      <p className="text-xs font-semibold">
+                        0{idx + 1} · {stage.label}
+                      </p>
+                      <p className="text-xs opacity-90">{stage.description}</p>
+                      <p className="mt-0.5 text-[11px] opacity-75">
+                        Owner: {stage.responsible} · {STAGE_STATUS_LABELS[status] ?? status}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
                 );
               })}
-            </Timeline>
+            </div>
           </TooltipProvider>
 
-          {/* Interactive Stage Inspector Panel */}
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 p-4 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3">
-              <SquircleIcon icon={Layers} tone="blue" size="md" />
-              <div className="space-y-0.5">
+          {/* Stage Inspector (directly on card surface) */}
+          <div className="flex flex-col justify-between gap-4 border-t border-border/60 pt-4 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 items-start gap-3">
+              <div
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-semibold tabular-nums",
+                  STAGE_TILE_STYLES[inspectedStatus] ?? STAGE_TILE_STYLES["not-started"]
+                )}
+              >
+                0{selectedStage + 1}
+              </div>
+              <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">
                     Stage 0{selectedStage + 1}: {inspectedMeta.label}
                   </p>
-                  <Badge variant="outline" className={cn("text-[11px]", STAGE_BADGE_STYLES[inspectedStatus])}>
+                  <Badge
+                    variant="outline"
+                    className={cn("rounded-full text-[11px]", STAGE_BADGE_STYLES[inspectedStatus])}
+                  >
                     {STAGE_STATUS_LABELS[inspectedStatus] ?? inspectedStatus}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {inspectedMeta.description} · Owner:{" "}
-                  <span className="font-medium text-foreground">{inspectedMeta.responsible}</span>
+                  <span className="font-medium text-foreground">
+                    {inspectedMeta.responsible}
+                  </span>
                 </p>
               </div>
             </div>
@@ -236,6 +247,9 @@ export function ProjectLifecycleStepper({
               >
                 <ChevronLeft className="size-4" />
               </Button>
+              <span className="min-w-[3.25rem] text-center font-mono text-xs text-muted-foreground tabular-nums">
+                {selectedStage + 1} / {LIFECYCLE_STAGES.length}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -252,7 +266,6 @@ export function ProjectLifecycleStepper({
             </div>
           </div>
         </CardContent>
-      </Card>
-    </div>
+    </Card>
   );
 }

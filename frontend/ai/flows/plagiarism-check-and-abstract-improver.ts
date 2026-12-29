@@ -9,11 +9,16 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {auth} from '@/auth';
 import {z} from 'genkit';
+
+const MAX_ABSTRACT_LENGTH = 6000;
 
 const PlagiarismCheckAndAbstractImproverInputSchema = z.object({
   projectAbstract: z
     .string()
+    .min(1)
+    .max(MAX_ABSTRACT_LENGTH)
     .describe('The project abstract to check for plagiarism and improve.'),
 });
 export type PlagiarismCheckAndAbstractImproverInput = z.infer<
@@ -35,7 +40,15 @@ export type PlagiarismCheckAndAbstractImproverOutput = z.infer<
 export async function plagiarismCheckAndAbstractImprover(
   input: PlagiarismCheckAndAbstractImproverInput
 ): Promise<PlagiarismCheckAndAbstractImproverOutput> {
-  return plagiarismCheckAndAbstractImproverFlow(input);
+  const session = await auth();
+  if (!session?.accessToken) {
+    throw new Error('Authentication required.');
+  }
+  const parsed = PlagiarismCheckAndAbstractImproverInputSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new Error(`Project abstract must be between 1 and ${MAX_ABSTRACT_LENGTH} characters.`);
+  }
+  return plagiarismCheckAndAbstractImproverFlow(parsed.data);
 }
 
 const prompt = ai.definePrompt({
@@ -62,6 +75,9 @@ const plagiarismCheckAndAbstractImproverFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      throw new Error('AI originality analysis is unavailable right now. Please try again.');
+    }
+    return output;
   }
 );

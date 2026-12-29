@@ -23,6 +23,7 @@ def test_cross_dept_membership_and_cycle_locking(client: TestClient) -> None:
         "full_name": "Cross Leader",
         "roll_number": "CSE-2026-901",
         "department_id": cse_id,
+        "verify_with_roster": False,
     })
     assert s1.status_code == 201, s1.text
     s1_headers = {"Authorization": f"Bearer {s1.json()['access_token']}"}
@@ -33,6 +34,7 @@ def test_cross_dept_membership_and_cycle_locking(client: TestClient) -> None:
         "full_name": "Other Leader",
         "roll_number": "CSE-2026-902",
         "department_id": cse_id,
+        "verify_with_roster": False,
     })
     assert s2.status_code == 201, s2.text
     s2_headers = {"Authorization": f"Bearer {s2.json()['access_token']}"}
@@ -42,8 +44,8 @@ def test_cross_dept_membership_and_cycle_locking(client: TestClient) -> None:
     assert grp.status_code == 201, grp.text
     g1_id = grp.json()["id"]
 
-    # s1 adds ECE student3 (cross-department!)
-    eligible = client.get("/api/v1/groups/eligible-students", headers=s1_headers).json()
+    # s1 adds ECE student3 (cross-department!); directory discovery needs global scope
+    eligible = client.get("/api/v1/groups/eligible-students", headers=admin).json()
     ece_stu = next(e for e in eligible if e["email"] == "student3@prakalp.edu" or e["email"] == "student4@prakalp.edu")
     added = client.post(f"/api/v1/groups/{g1_id}/members", headers=s1_headers, json={"user_id": ece_stu["user_id"]})
     assert added.status_code == 201, added.text
@@ -78,6 +80,7 @@ def test_proposals_pdfs_visibility_deadlines_and_approval_flow(client: TestClien
         "full_name": "Workflow Student",
         "roll_number": "CSE-2026-910",
         "department_id": cse_id,
+        "verify_with_roster": False,
     })
     assert reg.status_code == 201, reg.text
     stu_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
@@ -125,8 +128,8 @@ def test_proposals_pdfs_visibility_deadlines_and_approval_flow(client: TestClien
     assert client.get(f"/api/v1/projects/{prop_ids[1]}/pdf", headers=other_stu_headers).status_code == 200
     assert client.patch(f"/api/v1/projects/{prop_ids[1]}", headers=other_stu_headers, json={"title": "Hijack Attempt"}).status_code == 403
 
-    # Save 3 distinct guide preferences
-    guides = client.get("/api/v1/groups/faculty-guides", headers=stu_headers).json()
+    # Save 3 distinct guide preferences (global directory for cross-dept faculty)
+    guides = client.get("/api/v1/groups/faculty-guides", headers=admin).json()
     assert len(guides) >= 3
     # Reject duplicate preference
     assert client.put(f"/api/v1/groups/{group_id}/guide-preferences", headers=stu_headers, json={"faculty_ids": [guides[0]["id"], guides[0]["id"], guides[1]["id"]]}).status_code == 400

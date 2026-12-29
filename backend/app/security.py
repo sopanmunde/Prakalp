@@ -5,15 +5,33 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import hashlib
+import os
+
 import bcrypt
 import jwt
 
 from app.config import get_settings
 
+DEFAULT_BCRYPT_ROUNDS = 12
+
+
+def _bcrypt_rounds() -> int:
+    """Allow test environments to lower hashing cost without changing production default."""
+    try:
+        return max(4, min(DEFAULT_BCRYPT_ROUNDS, int(os.getenv("BCRYPT_ROUNDS", str(DEFAULT_BCRYPT_ROUNDS)))))
+    except ValueError:
+        return DEFAULT_BCRYPT_ROUNDS
+
 
 def hash_password(password: str) -> str:
-    salt = bcrypt.gensalt(rounds=12)
+    salt = bcrypt.gensalt(rounds=_bcrypt_rounds())
     return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+
+
+def hash_setup_token(token: str) -> str:
+    """One-way digest for high-entropy one-time password setup tokens."""
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

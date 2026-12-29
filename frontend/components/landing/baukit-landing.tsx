@@ -52,8 +52,9 @@ const FLOW_VARS = {
   "--flow-text-primary": "lab(98.26 0 0)",
   "--flow-text-secondary": "lab(66.128 -0.0000298023 0.0000119209)",
   "--flow-surface-base": "#000000",
-  "--flow-surface-muted": "lab(7.78201 -0.0000149012 0)",
-  "--flow-surface-strong": "lab(15.204 0 -0.00000596046)",
+  "--flow-surface-raised": "lab(7.78201 -0.0000149012 0)",
+  "--flow-surface-strong": "lab(90.952 0 -0.0000119209)",
+  "--flow-surface-muted": "oklab(0.999998 -0.00000980496 0.0000234246 / 0.045)",
   "--flow-border-default": "lab(100 0 0 / 0.1)",
   "--flow-border-strong": "lab(100 0 0 / 0.15)",
   "--flow-focus-ring": "oklab(0.555999 -0.00000530481 0.000012964 / 0.5)",
@@ -315,7 +316,7 @@ export function BaukitLanding() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] transition-all duration-150 hover:scale-[1.02] hover:bg-[var(--flow-surface-strong)] active:scale-[0.98] sm:w-auto"
+                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-[var(--flow-text-primary)] transition-all duration-150 hover:scale-[1.02] hover:bg-[var(--flow-surface-muted)] focus-visible:ring-[3px] focus-visible:ring-[var(--flow-focus-ring)] active:scale-[0.98] sm:w-auto"
               >
                 <Link href="/sign-up">Register Student Group</Link>
               </Button>
@@ -334,7 +335,7 @@ export function BaukitLanding() {
               return (
                 <div
                   key={item.label}
-                  className="min-w-0 rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-4 transition-colors duration-150 hover:border-[var(--flow-border-strong)]"
+                  className="min-w-0 rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-raised)] p-4 transition-colors duration-150 hover:border-[var(--flow-border-strong)]"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs text-[var(--flow-text-secondary)]">
                     <span>{item.label}</span>
@@ -351,7 +352,7 @@ export function BaukitLanding() {
           </ScrollReveal>
 
           {/* Marquee 3D Showcase of All 28 Branches */}
-          <div className="relative z-10 mx-auto mt-8 max-w-5xl overflow-hidden rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2.5 [perspective:600px] sm:mt-10 sm:p-4">
+          <div className="relative z-10 mx-auto mt-8 max-w-5xl overflow-hidden rounded-[14px] border border-[var(--flow-border-default)] bg-[var(--flow-surface-raised)] p-2.5 [perspective:600px] sm:mt-10 sm:p-4">
             <div className="space-y-2 [transform:rotateX(14deg)]">
               <Marquee className="py-1 [--duration:28s]">
                 {ALL_28_BRANCHES.slice(0, 14).map((code) => (
@@ -385,7 +386,7 @@ export function BaukitLanding() {
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
               variant="outline"
-              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-xs text-[var(--flow-text-secondary)]"
+              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-xs text-[var(--flow-text-secondary)]"
             >
               5 Engineering Disciplines
             </Badge>
@@ -428,7 +429,7 @@ export function BaukitLanding() {
                       <div className="flex flex-wrap items-center gap-2 lg:hidden">
                         <Badge
                           variant="outline"
-                          className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] font-mono text-[11px] text-[var(--flow-text-secondary)]"
+                          className="border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] font-mono text-[11px] text-[var(--flow-text-secondary)]"
                         >
                           0{idx + 1} / 0{PROJECT_TRACKS.length} · {track.badge}
                         </Badge>
@@ -461,7 +462,7 @@ export function BaukitLanding() {
             {/* Right Sticky Box Card for 3D Images (Desktop) */}
             <div className="hidden lg:block lg:col-span-6">
               <div className="lg:sticky lg:top-28">
-                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-5 xl:p-6">
+                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] p-5 xl:p-6">
                   <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
@@ -506,7 +507,7 @@ export function BaukitLanding() {
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
               variant="outline"
-              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-secondary)] text-xs"
+              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-[var(--flow-text-secondary)] text-xs"
             >
               Departments Workflow
             </Badge>
@@ -531,7 +532,7 @@ export function BaukitLanding() {
                 asChild
                 size="sm"
                 variant="outline"
-                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-[var(--flow-text-primary)] hover:bg-[var(--flow-surface-strong)] sm:w-auto"
+                className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-[var(--flow-text-primary)] hover:bg-[var(--flow-surface-muted)] focus-visible:ring-[3px] focus-visible:ring-[var(--flow-focus-ring)] sm:w-auto"
               >
                 <Link href="/dashboard">Learn More</Link>
               </Button>
@@ -546,7 +547,7 @@ export function BaukitLanding() {
                 return (
                   <ScrollReveal key={step.title} delayMs={i * 40} className="space-y-3">
                     <div className="flex items-start gap-3 sm:items-center">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)]">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)]">
                         <Icon className="size-4 text-emerald-400" />
                       </div>
                       <h3 className="text-base font-semibold sm:text-lg">{step.title}</h3>
@@ -562,7 +563,7 @@ export function BaukitLanding() {
             {/* Right Sticky Preview Card with Corner Crosshairs */}
             <div className="min-w-0 lg:col-span-6">
               <div className="lg:sticky lg:top-24">
-                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-4 sm:p-6">
+                <div className="relative rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] p-4 sm:p-6">
                   <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
                   <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
@@ -618,7 +619,7 @@ export function BaukitLanding() {
           <ScrollReveal className="mx-auto max-w-2xl text-center">
             <Badge
               variant="outline"
-              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-xs text-[var(--flow-text-secondary)]"
+              className="mb-3 border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-xs text-[var(--flow-text-secondary)]"
             >
               FAQ
             </Badge>
@@ -650,7 +651,7 @@ export function BaukitLanding() {
               </Accordion>
             </div>
 
-            <div className="relative min-w-0 rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] p-4 sm:p-5 lg:col-span-6">
+            <div className="relative min-w-0 rounded-[14px] border border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] p-4 sm:p-5 lg:col-span-6">
               <span className="absolute left-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
               <span className="absolute right-3 top-3 text-xs text-[var(--flow-text-secondary)]">+</span>
               <span className="absolute bottom-3 left-3 text-xs text-[var(--flow-text-secondary)]">+</span>
@@ -670,15 +671,15 @@ export function BaukitLanding() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-raised)] p-2 sm:p-3">
                     <p className="text-base font-bold tabular-nums sm:text-lg">28</p>
                     <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">Branches</p>
                   </div>
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-raised)] p-2 sm:p-3">
                     <p className="text-base font-bold tabular-nums sm:text-lg">6</p>
                     <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">RBAC Roles</p>
                   </div>
-                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-muted)] p-2 sm:p-3">
+                  <div className="rounded-lg border border-[var(--flow-border-default)] bg-[var(--flow-surface-raised)] p-2 sm:p-3">
                     <p className="text-base font-bold tabular-nums sm:text-lg">48h</p>
                     <p className="text-[10px] text-[var(--flow-text-secondary)] sm:text-[11px]">Edit Window</p>
                   </div>
@@ -790,7 +791,7 @@ export function BaukitLanding() {
                 Jump directly into your institutional workspace or register a new project team.
               </p>
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                <Button asChild size="sm" variant="outline" className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-muted)] text-xs sm:w-auto">
+                <Button asChild size="sm" variant="outline" className="w-full border-[var(--flow-border-strong)] bg-[var(--flow-surface-raised)] text-xs sm:w-auto">
                   <Link href="/sign-in">Sign In</Link>
                 </Button>
                 <Button asChild size="sm" className="w-full bg-[#f5f2ec] text-[#000000] hover:bg-[#c3bdb2] text-xs sm:w-auto">

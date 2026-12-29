@@ -43,7 +43,7 @@ export function RoleDashboard({
     "HOD",
     "COORDINATOR",
   ]);
-  const canReadAudit = hasAnyRole(roles, ["ADMIN", "PRINCIPAL"]);
+  const canReadAudit = hasAnyRole(roles, ["ADMIN"]);
 
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
   const [projects, setProjects] = useState<ProjectDto[]>([]);

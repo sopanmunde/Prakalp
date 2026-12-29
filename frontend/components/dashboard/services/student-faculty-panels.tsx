@@ -352,7 +352,7 @@ export function MilestonesTasksPanel({
                 <Collapsible
                   key={ms.id}
                   defaultOpen
-                  className="rounded-lg border bg-background/70 p-3.5 space-y-3"
+                  className="space-y-3 border-b border-border/60 pb-4 last:border-b-0 last:pb-0"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
@@ -445,7 +445,7 @@ export function MilestonesTasksPanel({
 
                   <CollapsibleContent className="space-y-2 border-l-2 border-muted pl-3">
                     {ms.tasks.length > 0 && (
-                      <ItemGroup className="rounded-md border">
+                      <ItemGroup>
                         {ms.tasks.map((t, idx) => {
                           const nextMap: Record<string, string> = {
                             TODO: "IN_PROGRESS",
@@ -808,12 +808,12 @@ export function SubmissionsPanel({
                   {fileTreeItems.length === 1 ? "" : "s"})
                 </Button>
               </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2 rounded-lg border bg-muted/20 p-3">
+              <CollapsibleContent className="mt-2 border-l-2 border-border/60 py-1 pl-3">
                 <FileTree items={fileTreeItems} />
               </CollapsibleContent>
             </Collapsible>
 
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {submissions.map((sub, idx) => (
                 <React.Fragment key={sub.id}>
                   <Item size="sm">
@@ -1069,7 +1069,7 @@ export function FeedbackMeetingsPanel({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {feedback.map((f, idx) => (
                 <React.Fragment key={f.id}>
                   <Item size="sm">
@@ -1110,7 +1110,7 @@ export function FeedbackMeetingsPanel({
               compact
             />
           ) : (
-            <ItemGroup className="rounded-lg border">
+            <ItemGroup>
               {meetings.map((m, idx) => (
                 <React.Fragment key={m.id}>
                   <Item size="sm">

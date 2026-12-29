@@ -38,7 +38,7 @@ export function ChartCard({
       </CardHeader>
       <CardContent className="px-5">
         {loading ? (
-          <div className="flex h-64 flex-col justify-end gap-3 rounded-lg border border-dashed p-4">
+          <div className="flex h-64 flex-col justify-end gap-3 py-2">
             <Skeleton className="h-6 w-1/3" />
             <div className="flex flex-1 items-end gap-2">
               <Skeleton className="h-2/5 flex-1" />

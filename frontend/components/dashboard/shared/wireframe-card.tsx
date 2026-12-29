@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -30,25 +33,30 @@ export function WireframeCard({
   const hasHeader = Boolean(title || subtitle || hasMetric || action);
 
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    <Card
+      className={cn(
+        "h-full gap-0 py-0 shadow-xs transition-colors duration-150",
+        className
+      )}
+    >
       {hasHeader && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+        <CardHeader className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-0">
+          <div className="min-w-0 space-y-0.5">
             {title && (
-              <h3 className="text-base font-semibold tracking-tight leading-snug">
+              <CardTitle className="text-base font-semibold leading-snug tracking-tight">
                 {title}
-              </h3>
+              </CardTitle>
             )}
             {subtitle && (
-              <p className="text-xs text-muted-foreground">{subtitle}</p>
+              <CardDescription className="text-xs">{subtitle}</CardDescription>
             )}
           </div>
           {(hasMetric || action) && (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {hasMetric && (
                 <Badge
                   variant="secondary"
-                  className="font-mono text-xs tabular-nums"
+                  className="rounded-full font-mono text-xs tabular-nums"
                 >
                   {metric}
                 </Badge>
@@ -56,13 +64,11 @@ export function WireframeCard({
               {action}
             </div>
           )}
-        </div>
+        </CardHeader>
       )}
       {children !== undefined && children !== null && (
-        <Card className="flex-1 gap-4 py-5 shadow-xs transition-colors duration-150">
-          <CardContent className="flex-1 space-y-3 px-5">{children}</CardContent>
-        </Card>
+        <CardContent className="flex-1 space-y-3 p-5">{children}</CardContent>
       )}
-    </div>
+    </Card>
   );
 }

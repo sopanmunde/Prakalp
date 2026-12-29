@@ -567,6 +567,8 @@ class AuditLog(Base):
     new_value: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     details: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class UploadBatch(Base):
@@ -738,3 +740,14 @@ class PasswordSetupToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginRateLimit(Base):
+    """Shared, database-backed failed-login counters across worker instances."""
+
+    __tablename__ = "login_rate_limits"
+
+    rate_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    attempts: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

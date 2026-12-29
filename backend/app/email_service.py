@@ -19,7 +19,7 @@ def send_email_notification(to_email: str, subject: str, body: str) -> bool:
     smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@prakalp.edu").strip()
 
     if not smtp_host:
-        logger.info("[email-fallback] To=%s | Subject=%s | Body=%s", to_email, subject, body[:200])
+        logger.info("[email-fallback] To=%s | Subject=%s | Body omitted (SMTP not configured)", to_email, subject)
         return False
 
     msg = EmailMessage()
