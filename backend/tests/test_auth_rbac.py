@@ -189,3 +189,41 @@ def test_student_cannot_read_admin_settings(client: TestClient) -> None:
 def test_hod_cannot_read_admin_settings(client: TestClient) -> None:
     hod_headers = login_as(client, "hod.cse@prakalp.edu")
     assert client.get("/api/v1/admin/settings", headers=hod_headers).status_code == 403
+
+
+def test_c3_settings_permissions_admin_vs_coordinator(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+    coord = login_as(client, "coordinator.cse@prakalp.edu")
+    hod = login_as(client, "hod.cse@prakalp.edu")
+    mentor = login_as(client, "faculty@prakalp.edu")
+    student = login_as(client, "student@prakalp.edu")
+
+    # Admin updates any workspace setting
+    upd_admin = client.patch(
+        "/api/v1/admin/settings",
+        headers=admin,
+        json={"college_name": "Prakalp Test Institute", "edit_window_hours": 72},
+    )
+    assert upd_admin.status_code == 200, upd_admin.text
+    assert upd_admin.json()["college_name"] == "Prakalp Test Institute"
+    assert upd_admin.json()["edit_window_hours"] == 72
+
+    # Coordinator may update ONLY edit_window_hours
+    upd_coord_ok = client.patch(
+        "/api/v1/admin/settings",
+        headers=coord,
+        json={"edit_window_hours": 36},
+    )
+    assert upd_coord_ok.status_code == 200, upd_coord_ok.text
+    assert upd_coord_ok.json()["edit_window_hours"] == 36
+
+    # Coordinator rejected on institutional settings and retention endpoints
+    assert client.patch("/api/v1/admin/settings", headers=coord, json={"college_name": "Hijacked"}).status_code == 403
+    assert client.patch("/api/v1/admin/settings", headers=coord, json={"min_proposals": 1}).status_code == 403
+    assert client.patch("/api/v1/admin/settings", headers=coord, json={"max_pdf_size_kb": 150}).status_code == 403
+    assert client.get("/api/v1/admin/retention/settings", headers=coord).status_code == 403
+    assert client.get("/api/v1/admin/retention/preview", headers=coord).status_code == 403
+
+    # Other roles cannot change settings
+    for hdr in (hod, mentor, student):
+        assert client.patch("/api/v1/admin/settings", headers=hdr, json={"edit_window_hours": 24}).status_code == 403

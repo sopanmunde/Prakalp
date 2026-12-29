@@ -101,7 +101,8 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
   const [dailyDigest, setDailyDigest] = useState(true);
   const [dndDays, setDndDays] = useState<string[]>(["Sun"]);
 
-  const canManageSettings = user.roles.includes("ADMIN") || user.roles.includes("COORDINATOR");
+  const isAdmin = user.roles.includes("ADMIN");
+  const canManageSettings = isAdmin || user.roles.includes("COORDINATOR");
 
   useEffect(() => {
     let active = true;
@@ -190,9 +191,12 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
     if (!sysSettings) return;
     setSavingSys(true);
     try {
-      const updated = await registrationApi.updateSettings(sysSettings);
+      const payload = isAdmin
+        ? sysSettings
+        : { edit_window_hours: sysSettings.edit_window_hours };
+      const updated = await registrationApi.updateSettings(payload);
       setSysSettings(updated);
-      toast.success("Workspace settings saved.");
+      toast.success(isAdmin ? "Workspace settings saved." : "Editing window saved.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings.");
     } finally {
@@ -542,6 +546,7 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
                     <Field>
                       <FieldLabel>College / Institution Name</FieldLabel>
                       <Input
+                        disabled={!isAdmin}
                         value={sysSettings.college_name}
                         onChange={(e) =>
                           setSysSettings((s) => (s ? { ...s, college_name: e.target.value } : s))
@@ -568,6 +573,7 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
                         type="number"
                         min={1}
                         max={3}
+                        disabled={!isAdmin}
                         value={sysSettings.min_proposals}
                         onChange={(e) =>
                           setSysSettings((s) =>
@@ -582,6 +588,7 @@ export function AdmincnSettingsView({ user }: { user: SettingsUser }) {
                         type="number"
                         min={1}
                         max={3}
+                        disabled={!isAdmin}
                         value={sysSettings.max_proposals}
                         onChange={(e) =>
                           setSysSettings((s) =>

@@ -24,9 +24,11 @@ export function CoordinatorSettingsPanel() {
     if (!cfg) return;
     setSaving(true);
     try {
-      const updated = await registrationApi.updateSettings(cfg);
+      const updated = await registrationApi.updateSettings({
+        edit_window_hours: cfg.edit_window_hours,
+      });
       setCfg(updated);
-      toast.success("Cycle proposal & PDF settings saved.");
+      toast.success("Editing window updated.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings.");
     } finally {
@@ -44,7 +46,7 @@ export function CoordinatorSettingsPanel() {
           Project Cycle &amp; Proposal Configuration
         </CardTitle>
         <CardDescription className="text-xs">
-          Configure required proposal count (1–3), maximum PDF upload size (150 KB or 200 KB), and post-submission editing window.
+          Configure the post-submission editing window. Proposal counts and PDF limits are managed by Admin.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-5">
@@ -52,7 +54,7 @@ export function CoordinatorSettingsPanel() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field>
               <FieldLabel className="text-xs">Minimum Proposals</FieldLabel>
-              <Select value={String(cfg.min_proposals)} onValueChange={(v) => setCfg({ ...cfg, min_proposals: Number(v) })}>
+              <Select value={String(cfg.min_proposals)} disabled onValueChange={(v) => setCfg({ ...cfg, min_proposals: Number(v) })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="1">1</SelectItem>
@@ -63,7 +65,7 @@ export function CoordinatorSettingsPanel() {
             </Field>
             <Field>
               <FieldLabel className="text-xs">Maximum Proposals</FieldLabel>
-              <Select value={String(cfg.max_proposals)} onValueChange={(v) => setCfg({ ...cfg, max_proposals: Number(v) })}>
+              <Select value={String(cfg.max_proposals)} disabled onValueChange={(v) => setCfg({ ...cfg, max_proposals: Number(v) })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="1">1</SelectItem>
@@ -74,7 +76,7 @@ export function CoordinatorSettingsPanel() {
             </Field>
             <Field>
               <FieldLabel className="text-xs">Max PDF Size</FieldLabel>
-              <Select value={String(cfg.max_pdf_size_kb)} onValueChange={(v) => setCfg({ ...cfg, max_pdf_size_kb: Number(v) })}>
+              <Select value={String(cfg.max_pdf_size_kb)} disabled onValueChange={(v) => setCfg({ ...cfg, max_pdf_size_kb: Number(v) })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="150">150 KB</SelectItem>

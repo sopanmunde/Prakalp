@@ -29,6 +29,7 @@ from app.deps import (
     get_scoped_department_ids,
     record_audit,
     require_permission,
+    require_roles,
     serialize_user,
     serialize_users_bulk,
     user_has_role,
@@ -715,6 +716,21 @@ def update_system_settings(
     current_user: User = Depends(require_permission("settings.manage")),
     db: Session = Depends(get_db),
 ) -> ProposalSettingsOut:
+    is_admin = user_has_role(db, current_user, "ADMIN")
+    is_coordinator = user_has_role(db, current_user, "COORDINATOR")
+    if not is_admin:
+        if not is_coordinator:
+            raise HTTPException(status_code=403, detail="Only Admin can modify workspace settings.")
+        disallowed = [
+            field
+            for field in ("min_proposals", "max_proposals", "max_pdf_size_kb", "college_name", "email_enabled")
+            if getattr(payload, field) is not None
+        ]
+        if disallowed:
+            raise HTTPException(
+                status_code=403,
+                detail="Coordinators may only change the editing window (edit_window_hours).",
+            )
     row = db.scalar(select(SystemSetting).where(SystemSetting.key == "proposal_config"))
     val = dict(row.value) if row and isinstance(row.value, dict) else ProposalSettingsOut().model_dump()
     if payload.min_proposals is not None:
@@ -3039,7 +3055,7 @@ def list_export_logs(
 
 @router.get("/retention/settings", response_model=RetentionSettingsOut)
 def get_retention_settings(
-    current_user: User = Depends(require_permission("settings.manage")),
+    current_user: User = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ) -> RetentionSettingsOut:
     return _load_retention_settings(db)
@@ -3048,7 +3064,7 @@ def get_retention_settings(
 @router.put("/retention/settings", response_model=RetentionSettingsOut)
 def update_retention_settings(
     payload: RetentionSettingsOut,
-    current_user: User = Depends(require_permission("settings.manage")),
+    current_user: User = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ) -> RetentionSettingsOut:
     mapping = {
@@ -3120,7 +3136,7 @@ def _find_retention_candidates(db: Session, settings: RetentionSettingsOut) -> l
 
 @router.get("/retention/preview", response_model=RetentionPreviewOut)
 def preview_retention_cleanup(
-    current_user: User = Depends(require_permission("settings.manage")),
+    current_user: User = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ) -> RetentionPreviewOut:
     settings = _load_retention_settings(db)
@@ -3145,7 +3161,7 @@ class RetentionExecuteRequest(BaseModel):
 @router.post("/retention/execute")
 def execute_retention_cleanup(
     payload: RetentionExecuteRequest | None = None,
-    current_user: User = Depends(require_permission("settings.manage")),
+    current_user: User = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict:
     dry_run = payload.dry_run if payload else True
