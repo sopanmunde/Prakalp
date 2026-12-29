@@ -115,25 +115,19 @@ def test_principal_queries_and_marks_visibility_rbac(client: TestClient) -> None
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "RESPONDED"
 
-    # HOD requests marks visibility -> Admin toggles visibility
+    # C5: old HOD->Admin marks-visibility request and toggle endpoints removed
     depts = client.get("/api/v1/admin/departments", headers=admin).json()
     cse_id = next(d["id"] for d in depts if d["code"] == "CSE")
-    req_vis = client.post(
+    assert client.post(
         "/api/v1/admin/marks-visibility/request",
         headers=hod,
-        json={"department_id": cse_id, "note": "CSE Sem 8 marks verified and ready for student view."},
-    )
-    assert req_vis.status_code == 201, req_vis.text
-    vis_id = req_vis.json()["id"]
-    assert req_vis.json()["is_visible"] is False
-
-    # HOD cannot toggle visibility directly
-    assert client.patch(f"/api/v1/admin/marks-visibility/{vis_id}", headers=hod, json={"is_visible": True}).status_code == 403
-
-    # Admin enables visibility
-    pub = client.patch(f"/api/v1/admin/marks-visibility/{vis_id}", headers=admin, json={"is_visible": True})
-    assert pub.status_code == 200, pub.text
-    assert pub.json()["is_visible"] is True
+        json={"department_id": cse_id, "note": "Deprecated flow"},
+    ).status_code in (404, 405)
+    assert client.patch(
+        f"/api/v1/admin/marks-visibility/{cse_id}",
+        headers=admin,
+        json={"is_visible": True},
+    ).status_code in (404, 405)
 
     # Coordinator creates review round
     rr = client.post(

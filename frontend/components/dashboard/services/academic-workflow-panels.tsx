@@ -762,8 +762,8 @@ export function MarksPipelinePanel({
       if (action === "publish") await workspaceApi.publishMarks(projectId);
       const msgs = {
         compile: "Compiled marks sent to HOD.",
-        lock: "Marks verified and locked for Principal.",
-        publish: "Results approved & published. Students notified.",
+        lock: "Marks locked. Ready to publish to students.",
+        publish: "Results published by HOD. Students notified.",
       };
       toast.success(msgs[action]);
       await onRefresh();
@@ -784,16 +784,16 @@ export function MarksPipelinePanel({
       sub: "Faculty marks per group, missing ones, send to HOD",
     },
     hod: {
-      title: "Marks to lock",
-      sub: "Compiled marks: verify, then lock for the principal",
+      title: "Marks & Publish",
+      sub: "Verify compiled marks, lock them, and publish directly to students",
     },
     principal: {
-      title: "Publish results",
-      sub: "List of locked marks — Review, approve, publish — Students are notified",
+      title: "Results",
+      sub: "Read-only summary of final marks and published outcomes",
     },
     student: {
       title: "Reviews and marks",
-      sub: "Marks become visible once locked by HOD and published by Principal",
+      sub: "Marks become visible immediately once locked and published by HOD",
     },
   }[mode];
 
@@ -919,13 +919,13 @@ export function MarksPipelinePanel({
                       }
                     >
                       <Lock className="mr-1 size-3.5" />
-                      Lock for Principal
+                      Lock Marks
                     </Button>
                   )}
-                  {mode === "principal" && m.locked_by_hod && !m.published_at && (
+                  {mode === "hod" && m.locked_by_hod && !m.published_at && (
                     <Button
                       size="sm"
-                      className="h-7 bg-blue-600 text-xs text-white hover:bg-blue-700"
+                      className="h-7 text-xs"
                       disabled={busyId === m.project_id}
                       onClick={() =>
                         setConfirmAction({
@@ -936,7 +936,7 @@ export function MarksPipelinePanel({
                       }
                     >
                       <CheckCircle2 className="mr-1 size-3.5" />
-                      Approve &amp; Publish
+                      Publish Results
                     </Button>
                   )}
                   {mode === "faculty" && (
@@ -1106,13 +1106,13 @@ export function MarksPipelinePanel({
         onOpenChange={(open) => !open && setConfirmAction(null)}
         title={
           confirmAction?.action === "lock"
-            ? "Lock Marks for Principal Review?"
-            : "Approve and Publish Final Results?"
+            ? "Lock Project Marks?"
+            : "Publish Final Results?"
         }
         description={
           confirmAction?.action === "lock"
-            ? `Locking marks for "${confirmAction.projectTitle}" prevents further faculty edits and queues it for Principal publication.`
-            : `Publishing results for "${confirmAction?.projectTitle}" makes marks and grades immediately visible to students and triggers notifications.`
+            ? `Locking marks for "${confirmAction.projectTitle}" prevents further mentor edits before HOD publication.`
+            : `Publishing results for "${confirmAction?.projectTitle}" makes marks and grades immediately visible to students and sends notifications.`
         }
         confirmLabel={
           confirmAction?.action === "lock" ? "Lock Marks" : "Publish Results"

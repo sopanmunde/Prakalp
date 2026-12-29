@@ -85,7 +85,6 @@ function PrincipalDashboardInner() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
-  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
   const [postingNotice, setPostingNotice] = useState(false);
@@ -134,21 +133,6 @@ function PrincipalDashboardInner() {
       active = false;
     };
   }, [loadData]);
-
-  async function handlePublish(projectId: string) {
-    setPublishingId(projectId);
-    try {
-      await workspaceApi.publishMarks(projectId);
-      toast.success("Result approved and published. Students notified.");
-      await loadData(true);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to publish result."
-      );
-    } finally {
-      setPublishingId(null);
-    }
-  }
 
   async function handleQuickNotice(e: React.FormEvent) {
     e.preventDefault();
@@ -219,9 +203,7 @@ function PrincipalDashboardInner() {
   }
 
   const roles = session?.user?.roles ?? ["PRINCIPAL"];
-  const lockedAwaiting = marks.filter(
-    (m) => m.locked_by_hod && !m.published_at
-  );
+  const publishedResults = marks.filter((m) => Boolean(m.published_at));
   const selectedDept =
     overview?.departments_summary.find((d) => d.id === selectedDeptId) ??
     null;
@@ -284,13 +266,13 @@ function PrincipalDashboardInner() {
             </WireframeCard>
 
             <WireframeCard
-              title="Results awaiting you"
-              subtitle="locked by HODs, not published"
-              metric={overview.results_awaiting_publish}
+              title="Results"
+              subtitle="published by HODs"
+              metric={analytics?.published_count ?? publishedResults.length}
               highlighted
               action={
                 <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
-                  <Link href="/dashboard/principal?view=results">Review</Link>
+                  <Link href="/dashboard/principal?view=results">View</Link>
                 </Button>
               }
             />
@@ -356,54 +338,40 @@ function PrincipalDashboardInner() {
             </WireframeCard>
 
             <WireframeCard
-              title="Publish results"
-              subtitle="List of locked marks · Review, approve, publish · Students are notified"
-              highlighted
+              title="Published results"
+              subtitle="Read-only final results published directly by HODs"
               className="lg:col-span-5"
             >
-              {lockedAwaiting.length === 0 ? (
+              {publishedResults.length === 0 ? (
                 <EmptyState
-                  title="No locked results pending publication"
+                  title="No published results yet"
                   icon={CheckCircle2}
                   compact
                 />
               ) : (
                 <ItemGroup>
-                  {lockedAwaiting.map((item, idx) => (
+                  {publishedResults.slice(0, 6).map((item, idx) => (
                     <React.Fragment key={item.project_id}>
-                      <Item size="sm" className="flex-col items-stretch gap-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-medium">
-                              {item.project_title}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {item.group_name} ·{" "}
-                              {item.department_name ?? "Department"}
-                            </p>
-                          </div>
+                      <Item size="sm">
+                        <ItemContent>
+                          <ItemTitle className="text-xs">
+                            {item.project_title}
+                          </ItemTitle>
+                          <ItemDescription className="text-xs">
+                            {item.group_name} ·{" "}
+                            {item.department_name ?? "Department"}
+                          </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
                           <Badge
                             variant="outline"
                             className="text-xs font-semibold tabular-nums"
                           >
                             {item.total_marks ?? 0}/100 ({item.grade ?? "—"})
                           </Badge>
-                        </div>
-                        <Button
-                          size="sm"
-                          className="h-7 w-full bg-blue-600 text-xs text-white hover:bg-blue-700"
-                          disabled={publishingId === item.project_id}
-                          onClick={() => handlePublish(item.project_id)}
-                        >
-                          {publishingId === item.project_id ? (
-                            <Spinner className="mr-1.5 size-3.5" />
-                          ) : (
-                            <CheckCircle2 className="mr-1.5 size-3.5" />
-                          )}
-                          Approve &amp; Publish (Notify Students)
-                        </Button>
+                        </ItemActions>
                       </Item>
-                      {idx < lockedAwaiting.length - 1 && <ItemSeparator />}
+                      {idx < Math.min(6, publishedResults.length) - 1 && <ItemSeparator />}
                     </React.Fragment>
                   ))}
                 </ItemGroup>

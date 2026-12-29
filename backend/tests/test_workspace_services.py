@@ -123,16 +123,22 @@ def test_marks_pipeline_hides_from_student_until_principal_publishes(client: Tes
     assert compiled.status_code == 200, compiled.text
     assert compiled.json()["submitted_to_hod"] is True
 
-    # HOD cannot publish directly; HOD locks
-    assert client.post(f"/api/v1/workspace/marks/{project_id}/publish", headers=hod, json={}).status_code == 403
+    # HOD locks and publishes directly (C5); Principal and Admin get 403 (C4/C6)
     locked = client.post(f"/api/v1/workspace/marks/{project_id}/lock", headers=hod, json={})
     assert locked.status_code == 200, locked.text
     assert locked.json()["locked_by_hod"] is True
 
-    # Principal publishes -> students notified and marks become visible
-    published = client.post(f"/api/v1/workspace/marks/{project_id}/publish", headers=principal, json={})
+    admin = login_as(client, "admin@prakalp.edu")
+    assert client.post(f"/api/v1/workspace/marks/{project_id}/publish", headers=principal, json={}).status_code == 403
+    assert client.post(f"/api/v1/workspace/marks/{project_id}/publish", headers=admin, json={}).status_code == 403
+
+    published = client.post(f"/api/v1/workspace/marks/{project_id}/publish", headers=hod, json={})
     assert published.status_code == 200, published.text
     assert published.json()["published_at"] is not None
+
+    # MarksVisibility record synced automatically to is_visible=True
+    vis_rows = client.get("/api/v1/admin/marks-visibility", headers=hod).json()
+    assert any(v["is_visible"] is True for v in vis_rows)
 
     visible_check = next(
         m

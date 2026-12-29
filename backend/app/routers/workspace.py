@@ -1516,20 +1516,44 @@ def publish_marks_result(
     project = _get_project_checked(db, current_user, project_id)
     res = db.scalar(select(Result).where(Result.project_id == project.id))
     if not res or not res.locked_by_hod:
-        raise HTTPException(status_code=409, detail="Marks must be locked by HOD before Principal publication.")
+        raise HTTPException(status_code=409, detail="Marks must be locked by HOD before publishing.")
     if res.published_at is not None:
         raise HTTPException(status_code=409, detail="Results are already published.")
+    now = _utcnow()
     res.published_by = current_user.id
-    res.published_at = _utcnow()
+    res.published_at = now
     if payload and payload.remarks:
         res.remarks = payload.remarks.strip()
     project.status = ProjectStatus.PUBLISHED
+    # C5: automatically sync MarksVisibility so HOD publish makes marks visible immediately.
+    dept_id = project.group.department_id if project.group else None
+    ay_id = project.group.academic_year_id if project.group else None
+    vis = db.scalar(
+        select(MarksVisibility).where(
+            MarksVisibility.department_id == dept_id,
+            MarksVisibility.academic_year_id == ay_id,
+        )
+    )
+    if not vis:
+        db.add(
+            MarksVisibility(
+                department_id=dept_id,
+                academic_year_id=ay_id,
+                is_visible=True,
+                updated_by=current_user.id,
+                updated_at=now,
+            )
+        )
+    else:
+        vis.is_visible = True
+        vis.updated_by = current_user.id
+        vis.updated_at = now
     for member in project.group.members:
         db.add(
             Notification(
                 user_id=member.user_id,
                 title=f"Final Result Published: {project.title}",
-                body=f"Score: {res.total_marks}/100 (Grade {res.grade or 'N/A'}) approved and published by Principal.",
+                body=f"Score: {res.total_marks}/100 (Grade {res.grade or 'N/A'}) locked and published by HOD.",
                 status=NotificationStatus.UNREAD,
             )
         )

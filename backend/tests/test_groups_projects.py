@@ -117,8 +117,8 @@ def test_project_lock_and_publish_lifecycle(client: TestClient) -> None:
     assert locked.json()["status"] == "LOCKED"
     assert client.post(f"/api/v1/projects/{project_id}/lock", headers=hod).status_code == 409
 
-    assert client.post(f"/api/v1/projects/{project_id}/review", headers=hod, json={"status": "PUBLISHED"}).status_code == 400
-    published = client.post(f"/api/v1/projects/{project_id}/review", headers=principal, json={"status": "PUBLISHED", "review_notes": "Published."})
+    assert client.post(f"/api/v1/projects/{project_id}/review", headers=principal, json={"status": "PUBLISHED"}).status_code == 403
+    published = client.post(f"/api/v1/projects/{project_id}/review", headers=hod, json={"status": "PUBLISHED", "review_notes": "Published by HOD."})
     assert published.status_code == 200, published.text
     assert published.json()["status"] == "PUBLISHED"
 

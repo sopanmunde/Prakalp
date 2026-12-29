@@ -454,31 +454,29 @@ def review_project(project_id: uuid.UUID, payload: ProjectReviewRequest, current
         if not project.group or not project.group.department_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Project department is not configured.")
         assert_department_scope(db, current_user, project.group.department_id)
-        if target not in {ProjectStatus.APPROVED.value, ProjectStatus.CHANGES_REQUESTED.value}:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid HOD action.")
-        if project.status != ProjectStatus.HOD_REVIEW:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project must be in HOD review.")
-        project.status = ProjectStatus(target)
-        project.hod_decision = target
-        project.hod_comment = payload.review_notes
-        project.hod_reviewed_at = now
-        if project.status == ProjectStatus.APPROVED:
-            project.hod_approved_by = current_user.id
-            project.group.workflow_stage = "Completed"
-            project.group.final_decision = "Approved"
-            audit_action = "HOD_FINAL_APPROVED"
+        if target == ProjectStatus.PUBLISHED.value:
+            if project.status != ProjectStatus.LOCKED:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project must be locked before publish.")
+            project.status = ProjectStatus.PUBLISHED
+            audit_action = "PROJECT_PUBLISHED"
+        elif target in {ProjectStatus.APPROVED.value, ProjectStatus.CHANGES_REQUESTED.value}:
+            if project.status != ProjectStatus.HOD_REVIEW:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project must be in HOD review.")
+            project.status = ProjectStatus(target)
+            project.hod_decision = target
+            project.hod_comment = payload.review_notes
+            project.hod_reviewed_at = now
+            if project.status == ProjectStatus.APPROVED:
+                project.hod_approved_by = current_user.id
+                project.group.workflow_stage = "Completed"
+                project.group.final_decision = "Approved"
+                audit_action = "HOD_FINAL_APPROVED"
+            else:
+                project.group.final_decision = "Changes Requested"
+                audit_action = "HOD_CHANGES_REQUESTED"
         else:
-            project.group.final_decision = "Changes Requested"
-            audit_action = "HOD_CHANGES_REQUESTED"
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid HOD action.")
         db.add(WorkflowEvent(group_id=project.group.id, project_id=project.id, actor_id=current_user.id, stage="HOD Final Approval", action=target, comment=payload.review_notes))
-
-    elif user_has_role(db, current_user, "PRINCIPAL") and user_has_permission(db, current_user, "projects.publish"):
-        if target != ProjectStatus.PUBLISHED.value:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Principal can only publish.")
-        if project.status != ProjectStatus.LOCKED:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Project must be locked before publish.")
-        project.status = ProjectStatus.PUBLISHED
-        audit_action = "PROJECT_PUBLISHED"
 
     else:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot review this project.")

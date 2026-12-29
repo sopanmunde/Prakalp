@@ -1,11 +1,8 @@
 "use client";
 
-import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, EyeOff, Send, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -13,8 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -27,95 +22,49 @@ import { EmptyState } from "@/components/dashboard/shared/empty-state";
 import { cpmsApi, type MarksVisibilityDto } from "@/lib/backend-client";
 
 export function MarksVisibilityPanel({
-  mode,
   departmentId,
 }: {
-  mode: "ADMIN" | "HOD";
+  mode?: "ADMIN" | "HOD";
   departmentId?: string | null;
 }) {
   const [rows, setRows] = useState<MarksVisibilityDto[]>([]);
-  const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const list = await cpmsApi.listMarksVisibility();
-      setRows(list);
+      setRows(
+        departmentId
+          ? list.filter((r) => !r.department_id || r.department_id === departmentId)
+          : list
+      );
     } catch {
       // ignore if permission not present
     }
-  }, []);
+  }, [departmentId]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function handleHodRequest(e: React.FormEvent) {
-    e.preventDefault();
-    if (!note.trim()) {
-      toast.error("Please enter a short note for Admin.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await cpmsApi.requestMarksVisibility({
-        department_id: departmentId ?? undefined,
-        note: note.trim(),
-      });
-      setNote("");
-      toast.success("Marks visibility request sent to Admin.");
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to submit request.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleAdminToggle(row: MarksVisibilityDto, nextVal: boolean) {
-    try {
-      await cpmsApi.toggleMarksVisibility(row.id, nextVal);
-      toast.success(nextVal ? "Marks are now visible to students." : "Marks hidden from students.");
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update visibility.");
-    }
-  }
 
   return (
     <Card className="gap-0 py-0 shadow-xs">
       <CardHeader className="space-y-0.5 px-5 pt-5 pb-0">
         <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <ShieldCheck className="size-4 text-primary" />
-          Student Marks Visibility Control
+          Marks Visibility
         </CardTitle>
         <CardDescription className="text-xs">
-          {mode === "HOD"
-            ? "Marks remain hidden from students by default. Request Admin to publish department marks once evaluation is finalized."
-            : "Control student marks visibility based on HOD requests."}
+          Marks become visible to students automatically as soon as the HOD locks and publishes them below.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-4 p-5">
-        {mode === "HOD" && (
-          <form onSubmit={handleHodRequest} className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              placeholder="Request note for Admin (e.g., Sem 8 CSE final marks verified)"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <Button type="submit" disabled={submitting} className="shrink-0">
-              <Send className="mr-1.5 size-4" />
-              {submitting ? "Sending..." : "Request Marks Publication"}
-            </Button>
-          </form>
-        )}
-
+      <CardContent className="p-5">
         {rows.length === 0 ? (
           <EmptyState
             icon={EyeOff}
-            title="No visibility records yet"
-            description="Marks remain hidden from students until an HOD submits a publication request and Admin enables visibility."
+            title="No published visibility records yet"
+            description="Lock and publish project marks as HOD to make them visible to students immediately."
+            compact
           />
         ) : (
           <div className="overflow-x-auto rounded-lg border">
@@ -123,9 +72,8 @@ export function MarksVisibilityPanel({
               <TableHeader>
                 <TableRow>
                   <TableHead>Department</TableHead>
-                  <TableHead>HOD Request Note</TableHead>
-                  <TableHead>Student Visibility</TableHead>
-                  {mode === "ADMIN" && <TableHead className="text-right">Control</TableHead>}
+                  <TableHead>Status</TableHead>
+                  <TableHead>Updated</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -133,9 +81,6 @@ export function MarksVisibilityPanel({
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">
                       {r.department_name ?? "All Departments"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {r.hod_request_note ?? "—"}
                     </TableCell>
                     <TableCell>
                       <Badge variant={r.is_visible ? "default" : "secondary"}>
@@ -150,21 +95,16 @@ export function MarksVisibilityPanel({
                         )}
                       </Badge>
                     </TableCell>
-                    {mode === "ADMIN" && (
-                      <TableCell className="text-right">
-                        <Switch
-                          checked={r.is_visible}
-                          onCheckedChange={(checked) => void handleAdminToggle(r, checked)}
-                        />
-                      </TableCell>
-                    )}
+                    <TableCell className="text-xs text-muted-foreground">
+                      {r.updated_at ? new Date(r.updated_at).toLocaleDateString() : "—"}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
         )}
-        </CardContent>
+      </CardContent>
     </Card>
   );
 }

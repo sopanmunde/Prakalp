@@ -606,10 +606,10 @@ export function GovernanceWorkflow({
         </WireframeCard>
       )}
 
-      {(isPrincipal || canObserve) && (
+      {(isHod || canObserve) && (
         <WireframeCard
           title="Publication queue"
-          subtitle="Locked proposals awaiting principal publication."
+          subtitle="Locked proposals awaiting HOD publication."
           metric={publishProjects.length}
         >
           {publishProjects.length === 0 ? (
@@ -633,7 +633,7 @@ export function GovernanceWorkflow({
                         {project.domain ?? "No domain"}
                       </ItemDescription>
                     </ItemContent>
-                    {isPrincipal && (
+                    {isHod && (
                       <ItemActions>
                         <Button
                           size="sm"

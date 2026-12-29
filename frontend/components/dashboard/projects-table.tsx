@@ -82,7 +82,6 @@ export function ProjectsTable({
   const canSubmit = hasAnyRole(roles, ["STUDENT"]);
   const isHod = hasAnyRole(roles, ["HOD"]);
   const isFaculty = hasAnyRole(roles, ["MENTOR"]);
-  const isPrincipal = hasAnyRole(roles, ["PRINCIPAL"]);
 
   function getReviewOptions(project: ProjectDto): ReviewOption[] {
     if (isHod && project.status === "HOD_REVIEW") {
@@ -100,9 +99,6 @@ export function ProjectsTable({
         { value: "CHANGES_REQUESTED", label: "Request Changes" },
         { value: "HOD_REVIEW", label: "Send to HOD" },
       ];
-    }
-    if (isPrincipal && project.status === "LOCKED") {
-      return [{ value: "PUBLISHED", label: "Publish" }];
     }
     return [];
   }
