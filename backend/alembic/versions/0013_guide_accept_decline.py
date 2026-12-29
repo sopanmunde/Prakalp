@@ -6,7 +6,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "0013_guide_accept_decline"
-down_revision = "0012_sync_published_marks_visibility"
+down_revision = "0012_sync_marks_visibility"
 branch_labels = None
 depends_on = None
 

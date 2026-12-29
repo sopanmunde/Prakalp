@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0012_sync_published_marks_visibility"
-down_revision = "0011_rename_faculty_role_to_mentor"
+# Keep <= 32 chars (alembic_version.version_num is VARCHAR(32) by default).
+revision = "0012_sync_marks_visibility"
+down_revision = "0011_rename_faculty_to_mentor"
 branch_labels = None
 depends_on = None
 
