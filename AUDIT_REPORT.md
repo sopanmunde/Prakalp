@@ -263,3 +263,62 @@ Owner approved all 12 rows (no `Change`, no `Skip`) with these decisions: Princi
 4. **Operational hardening beyond approved FIX DETAILS:** `/docs` and `/openapi.json` exposure in production, per-endpoint rate limiting on `/set-password`, proof of institutional identity on `/auth/request-access` for elevated roles, frontend proxy upstream timeout/response-size limit, ESLint's 26 pre-existing warnings, and N+1 serialization (`AUD-015`) remain as listed in §6.
 5. **CSP report-only:** Security headers are active, but CSP is intentionally `Content-Security-Policy-Report-Only`. Review reports before switching to enforcement.
 6. **Untracked PDFs:** 42 untracked PDFs in `backend/uploads/proposals/` (generated during test runs) were left untouched; deletion requires owner confirmation.
+
+---
+
+## 9. Master Prompt v2 Execution — branch `fixes-v2`
+
+Date: **2026-12-29** · Branch: `fixes-v2` (branched from `audit-fixes`, `master` untouched).  
+No real `.env` secrets were read or edited. No connection was made to remote Supabase. Existing untracked PDFs in `backend/uploads/proposals/` were left untouched.
+
+### Audit Findings 1–12
+All 12 audit findings were **already fixed and verified** on `audit-fixes` (`57d3864c` → `7fc59dcb`; see §8 above). None were re-done.
+
+### Role Rename + Approved Changes (C1–C10)
+
+| ID | Commit | Before | After | Status | Tests / Checks |
+|---|---|---|---|---|---|
+| Rename | `ae3d035c` | Canonical role name was `FACULTY` across RBAC, API, UI, and tests | Renamed `FACULTY` → `MENTOR` with idempotent migration `0011_rename_faculty_role_to_mentor.py` (CSV tokens keep accepting `faculty`/`guide`/`mentor` aliases) | **Fixed and verified** | `MIGRATION_TEST_OK`, `56 passed`, `tsc`, `eslint` |
+| C1 | `ba993ff9` | Public sign-in page always displayed `DEMO_ACCOUNTS` and `Password123!`; `admin-ops-panels.tsx` defaulted passwords to `Password123!` | Demo card gated strictly behind `NODE_ENV === "development"` / `NEXT_PUBLIC_APP_ENV === "development"`; hardcoded `Password123!` literals removed from `frontend/app` and `frontend/components` | **Fixed and verified** | `git grep`, `tsc`, `bun run build` |
+| C2 | `f79f462c` | `POST /api/v1/auth/register` accepted `verify_with_roster: false` and created `PENDING` accounts for unmatched applicants | Requires matching `StudentProfile(roll_number, department_id)` on ERP roster; rejects unmatched/bypass/unknown-dept requests with uniform `403` | **Fixed and verified** | `test_student_registration_requires_roster_match`, `test_roster_bypass_is_rejected`, `test_audit_01_*`, `38 passed` |
+| C3 | `d49a8f49` | `COORDINATOR` could edit all `proposal_config` fields and access retention endpoints; `settings-view.tsx` exposed editable fields to Coordinator | `ADMIN` edits all settings + retention (`require_roles("ADMIN")`); `COORDINATOR` may edit only `edit_window_hours` (other fields return `403`); UI fields disabled accordingly | **Fixed and verified** | `test_c3_settings_permissions_admin_vs_coordinator`, `5 passed` |
+| C4 | `7357ade8` | `ADMIN` held `marks.publish` and saw `<MarksVisibilityPanel mode="ADMIN" />` toggle | `marks.publish` removed from `ADMIN`; toggle panel removed from `admin/page.tsx`; Admin sees projects strictly read-only | **Fixed and verified** | `test_workspace_services.py`, `test_scope_and_permissions.py` |
+| C5 | `7357ade8` | HOD requested Admin marks visibility toggle; Principal published marks | `marks.publish` granted to `HOD` only; HOD publish updates `Result`, `Project.status = PUBLISHED`, syncs `MarksVisibility(is_visible=True)` (migration `0012`), and notifies students; old request/toggle endpoints removed | **Fixed and verified** | `MIGRATION_0012_OK`, `test_workspace_services.py`, `test_cpms_upgrades.py` |
+| C6 | `7357ade8` | `PRINCIPAL` held `projects.publish` and `marks.publish` and saw publish buttons | Both permissions and publish actions removed from `PRINCIPAL` dashboard, `ProjectsTable`, `MarksPipelinePanel`, and `GovernanceWorkflow`; read-only figures, comparison, analytics, results, announcements, and queries kept | **Fixed and verified** | `test_groups_projects.py`, `test_workspace_services.py`, `bun run build` |
+| C7 | `eba7b12a` | `GuideAllocation` lacked mentor acceptance state; HOD approved without mentor consent | Added `mentor_status` (`PENDING`/`ACCEPTED`/`DECLINED`), `mentor_responded_at`, `mentor_response_note` (migration `0013`), `POST /api/v1/groups/{id}/guide/{alloc_id}/respond`, server-side `max_groups` check on assign & accept, decline returns group to Coordinator Review, HOD approval requires `ACCEPTED`, Mentor Accept/Decline UI added | **Fixed and verified** | `MIGRATION_0013_OK`, `test_guide_allocation.py`, `test_registration_workflow.py` |
+| C8 | `e8e6b331` | `baukit-landing.tsx` and `flow-landing.tsx` claimed attendance tracking | All attendance claims removed from both landing pages | **Fixed and verified** | `git grep`, `bun run build` |
+| C9 | `98b7724f` | `settings-view.tsx` Notifications tab had fake toggles with toast-only save | Replaced fake toggles with live in-app notifications feed backed by `workspaceApi.listNotifications()` and `markAllNotificationsRead()` | **Fixed and verified** | `eslint`, `tsc`, `bun run build` |
+| C10 | `ebea8749` | Missing `academic_year_id`/`batch_id` filters on endpoints & dashboards; no server check against mixed academic years | Added filters to `/groups`, `/projects`, `/dashboard/summary`, `/workspace/overview`, `/workspace/marks`, `/workspace/analytics` (fixed `batch_id` shadowing bug in `workspace_overview`); enforced same academic year in `_assert_student_can_join`; added shared `AcademicYearBatchFilter` across Admin, Principal, HOD, Coordinator, and Mentor dashboards | **Fixed and verified** | `test_c10_year_batch_filters_and_mixed_year_rejected`, `59 passed` |
+
+### UI Standards (U1–U10, shared components committed in `bf276ccc`)
+
+| ID | Status | Summary |
+|---|---|---|
+| U1 | **Existing + checked** | `EmptyState` and landing hero sections are centered; tables, forms, and long prose remain left-aligned. Per-screen audit screenshots not yet captured (no live server run). |
+| U2 | **Shared tokens added** | Added semantic `--success`, `--warning`, `--danger`, `--info` tokens for both `:root` and `.dark` in `globals.css`. Existing one-off Tailwind badge/button classes across older screens remain for incremental cleanup. |
+| U3 | **Partial (new/edited)** | New headings (`Guide Assignments`, `Marks Visibility`, `Results`, `Decline Assignment`) kept 1–2 words; full copy sweep across all untouched screens remains open. |
+| U4 | **Existing scale preserved** | Shared `RolePageShell`, `Dialog`, cards, and `EmptyState` follow Tailwind 4px/8px/12px/16px/24px spacing. |
+| U5 | **Standardized in Dialog/Card** | Shared `DialogContent` updated to `rounded-[14px]`; globals radius tokens (`4px`, `8px`, `14px`, pill) preserved. |
+| U6 | **Fixed and verified** | Replaced `@radix-ui/react-icons` in `mode-toggle.tsx` with `lucide-react`; `git grep` confirms `lucide-react` is the single icon package in `frontend/app`, `frontend/components`, and `frontend/lib`. |
+| U7 | **Verified clean** | `git grep` found zero `lorem ipsum` or `foo` placeholders in `frontend/app` and `frontend/components`. |
+| U8 | **Shared helper added** | Created `frontend/components/shared/aspect-image.tsx` (`showcase` 16:9 / `avatar` 1:1, `object-cover`, rounded tokens). |
+| U9 | **Fixed in Dialog & globals** | `DialogContent` uses `max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto`; `globals.css` adds `scroll-padding-bottom` and `scroll-margin-bottom` for focused inputs. Live 360px keyboard test not run. |
+| U10 | **Reduced motion hardened** | Global `@media (prefers-reduced-motion: reduce)` caps transition/animation durations and iterations; action buttons include disabled/loading feedback. |
+
+### Final Verification Output (`fixes-v2`)
+
+| Command | Result |
+|---|---|
+| `py_compile` + SQLite tests (`0011`, `0012`, `0013`) | `MIGRATION_TEST_OK`, `MIGRATION_0012_OK`, `MIGRATION_0013_OK` (exit `0`) |
+| `& .\.venv\Scripts\python.exe -m pytest -q` (from `backend/`) | **59 passed, 2 warnings in 82.90s** (exit `0`) |
+| `bunx tsc --noEmit` (from `frontend/`) | exit `0` (0 errors) |
+| `bunx eslint` (on edited frontend files) | exit `0` (0 errors; 4 pre-existing unused-icon warnings in `coordinator/page.tsx`) |
+| `bun run build` (from `frontend/`) | exit `0` — compiled in 88s, 20/20 static pages generated |
+
+### Still Open / Not Run
+1. **Live Supabase PostgreSQL check:** Migrations `0008`–`0013` were NOT run against live Supabase (hard rule forbids connecting). Run `alembic upgrade head` on PostgreSQL only after verifying production env flags (`APP_ENV=production`, `AUTO_INIT_DB=false`, `AUTO_SEED_DEMO=false`, strong `JWT_SECRET`), and have active users sign out and back in so JWTs refresh from `FACULTY` to `MENTOR`.
+2. **45 untested endpoints & no frontend E2E suite:** Coverage gap from original audit remains open.
+3. **360px & desktop live screenshots / keyboard testing:** Not captured because no live dev server + browser pass was executed in this session.
+4. **Full U1–U3 copy/class sweep on untouched pages:** Shared tokens, icons, dialogs, reduced-motion, and `AspectImage` are in place; migrating every legacy inline Tailwind color class across all untouched screens is left as a dedicated follow-up.
+5. **Untracked PDFs in `backend/uploads/proposals/`:** Left untouched per hard rule (requires owner confirmation before deletion).
+6. **CSP report-only:** Still `Content-Security-Policy-Report-Only`; review violation reports before switching to enforcement.
