@@ -224,6 +224,16 @@ def _assert_student_can_join(db: Session, user: User, group: Group, *, allow_cro
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only join groups in your department.")
     if _get_student_membership(db, user.id, cycle_id=group.project_cycle_id, exclude_group_id=group.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A student can only belong to one project group per project cycle.")
+    # C10: members may come from different departments, but must share the same academic year.
+    if group.academic_year_id is not None:
+        sp = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
+        if sp and sp.batch_id is not None:
+            stu_batch = db.get(Batch, sp.batch_id)
+            if stu_batch and stu_batch.academic_year_id is not None and stu_batch.academic_year_id != group.academic_year_id:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="All members of a project group must belong to the same academic year.",
+                )
 
 
 @router.get("/eligible-students", response_model=list[EligibleStudentOut])
@@ -504,7 +514,15 @@ def suggest_equal_workload_guides(
 
 
 @router.get("", response_model=list[GroupPublic])
-def list_groups(q: str | None = None, limit: int = 50, offset: int = 0, current_user: User = Depends(require_permission("groups.read")), db: Session = Depends(get_db)) -> list[GroupPublic]:
+def list_groups(
+    q: str | None = None,
+    academic_year_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
+    limit: int = 50,
+    offset: int = 0,
+    current_user: User = Depends(require_permission("groups.read")),
+    db: Session = Depends(get_db),
+) -> list[GroupPublic]:
     stmt = (
         select(Group)
         .options(
@@ -534,6 +552,10 @@ def list_groups(q: str | None = None, limit: int = 50, offset: int = 0, current_
         visible = [g for g in groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible = [g for g in groups if user_belongs_to_group(current_user, g)]
+    if academic_year_id is not None:
+        visible = [g for g in visible if g.academic_year_id == academic_year_id]
+    if batch_id is not None:
+        visible = [g for g in visible if g.batch_id == batch_id]
     if q:
         ql = q.lower()
         visible = [

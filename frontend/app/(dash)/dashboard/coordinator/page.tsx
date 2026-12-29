@@ -64,6 +64,10 @@ function CoordinatorDashboardInner() {
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [marks, setMarks] = useState<ProjectMarksDto[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
+  const [yearBatchFilter, setYearBatchFilter] = useState<{
+    academicYearId: string;
+    batchId: string;
+  }>({ academicYearId: "ALL", batchId: "ALL" });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,14 +82,28 @@ function CoordinatorDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
+      const scope = {
+        academic_year_id:
+          yearBatchFilter.academicYearId !== "ALL"
+            ? yearBatchFilter.academicYearId
+            : undefined,
+        batch_id:
+          yearBatchFilter.batchId !== "ALL"
+            ? yearBatchFilter.batchId
+            : undefined,
+      };
+      const sp = new URLSearchParams();
+      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
+      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
+      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
       const [ov, grps, projs, fac, guides, revs, mrks, anns] = await Promise.all([
-        workspaceApi.overview(),
-        apiFetch<GroupDto[]>("/groups?limit=200"),
-        apiFetch<ProjectDto[]>("/projects?limit=200"),
+        workspaceApi.overview(scope),
+        apiFetch<GroupDto[]>(`/groups?limit=200${extraQs}`),
+        apiFetch<ProjectDto[]>(`/projects?limit=200${extraQs}`),
         apiFetch<UserDto[]>("/admin/users?role=MENTOR&limit=200"),
         registrationApi.listFacultyGuides().catch(() => [] as FacultyGuideDto[]),
         workspaceApi.listReviews(),
-        workspaceApi.listMarks(),
+        workspaceApi.listMarks(scope),
         workspaceApi.listAnnouncements(),
       ]);
       setOverview(ov);
@@ -106,7 +124,7 @@ function CoordinatorDashboardInner() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [yearBatchFilter]);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +190,8 @@ function CoordinatorDashboardInner() {
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
+      yearBatchFilter={yearBatchFilter}
+      onYearBatchChange={setYearBatchFilter}
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-6">

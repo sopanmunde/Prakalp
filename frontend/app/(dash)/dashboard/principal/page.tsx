@@ -84,6 +84,10 @@ function PrincipalDashboardInner() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [yearBatchFilter, setYearBatchFilter] = useState<{
+    academicYearId: string;
+    batchId: string;
+  }>({ academicYearId: "ALL", batchId: "ALL" });
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
@@ -94,13 +98,27 @@ function PrincipalDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
+      const scope = {
+        academic_year_id:
+          yearBatchFilter.academicYearId !== "ALL"
+            ? yearBatchFilter.academicYearId
+            : undefined,
+        batch_id:
+          yearBatchFilter.batchId !== "ALL"
+            ? yearBatchFilter.batchId
+            : undefined,
+      };
+      const sp = new URLSearchParams();
+      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
+      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
+      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
       const [ov, depts, projs, grps, mrks, anl, anns] = await Promise.all([
-        workspaceApi.overview(),
+        workspaceApi.overview(scope),
         listDepartments(),
-        apiFetch<ProjectDto[]>("/projects?limit=100"),
-        apiFetch<GroupDto[]>("/groups?limit=100"),
-        workspaceApi.listMarks(),
-        workspaceApi.analytics(),
+        apiFetch<ProjectDto[]>(`/projects?limit=100${extraQs}`),
+        apiFetch<GroupDto[]>(`/groups?limit=100${extraQs}`),
+        workspaceApi.listMarks(scope),
+        workspaceApi.analytics(scope),
         workspaceApi.listAnnouncements(),
       ]);
       setOverview(ov);
@@ -120,7 +138,7 @@ function PrincipalDashboardInner() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [yearBatchFilter]);
 
   useEffect(() => {
     let active = true;
@@ -217,6 +235,8 @@ function PrincipalDashboardInner() {
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
+      yearBatchFilter={yearBatchFilter}
+      onYearBatchChange={setYearBatchFilter}
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">

@@ -179,3 +179,68 @@ def test_proposals_pdfs_visibility_deadlines_and_approval_flow(client: TestClien
     assert approved.status_code == 200, approved.text
     assert approved.json()["final_decision"] == "Approved"
     assert approved.json()["workflow_stage"] == "Completed"
+
+
+def test_c10_year_batch_filters_and_mixed_year_rejected(client: TestClient) -> None:
+    admin = login_as(client, "admin@prakalp.edu")
+    coord = login_as(client, "coordinator.cse@prakalp.edu")
+
+    depts = client.get("/api/v1/admin/departments", headers=admin).json()
+    cse = next(d for d in depts if d["code"] == "CSE")
+    years = client.get("/api/v1/admin/academic-years", headers=admin).json()
+    y1 = years[0]
+    y2 = client.post("/api/v1/admin/academic-years", headers=admin, json={"name": "2026-2027", "is_active": False}).json()
+    b1 = client.get("/api/v1/admin/batches", headers=admin).json()[0]
+    b2 = client.post(
+        "/api/v1/admin/batches",
+        headers=admin,
+        json={"department_id": cse["id"], "academic_year_id": y2["id"], "name": "CSE-2027", "semester": "6"},
+    ).json()
+
+    # Year/batch query filters work across all dashboard & list endpoints
+    g_y1 = client.get(f"/api/v1/groups?academic_year_id={y1['id']}", headers=admin)
+    g_y2 = client.get(f"/api/v1/groups?academic_year_id={y2['id']}", headers=admin)
+    assert g_y1.status_code == 200 and len(g_y1.json()) >= 1
+    assert g_y2.status_code == 200 and len(g_y2.json()) == 0
+    assert client.get(f"/api/v1/projects?academic_year_id={y2['id']}", headers=admin).json() == []
+    assert client.get(f"/api/v1/dashboard/summary?academic_year_id={y2['id']}", headers=admin).json()["total_groups"] == 0
+    assert client.get(f"/api/v1/workspace/overview?batch_id={b2['id']}", headers=admin).json()["total_projects"] == 0
+    assert client.get(f"/api/v1/workspace/marks?batch_id={b2['id']}", headers=admin).json() == []
+    assert client.get(f"/api/v1/workspace/analytics?academic_year_id={y2['id']}", headers=admin).json()["total_projects"] == 0
+    assert client.get(f"/api/v1/groups?batch_id={b1['id']}", headers=coord).status_code == 200
+
+    # Student in y2 batch cannot join a y1 group (409)
+    stu_y2 = client.post(
+        "/api/v1/admin/users",
+        headers=admin,
+        json={
+            "email": "y2.student@prakalp.edu",
+            "password": "StrongPassword123!",
+            "full_name": "Year Two Student",
+            "role": "STUDENT",
+            "status": "ACTIVE",
+            "department_id": cse["id"],
+            "roll_number": "CSE-2027-01",
+        },
+    ).json()
+    # Attach student profile directly to b2 (y2)
+    import uuid
+    from app.database import get_db
+    from app.models import StudentProfile
+    from app.main import app
+    from sqlalchemy import select
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    sp = db.scalar(select(StudentProfile).where(StudentProfile.user_id == uuid.UUID(stu_y2["id"])))
+    sp.batch_id = uuid.UUID(b2["id"])
+    db.commit()
+
+    stu_y2_hdr = login_as(client, "y2.student@prakalp.edu", "StrongPassword123!")
+    y1_group = client.post(
+        "/api/v1/groups",
+        headers=coord,
+        json={"name": "Year One Open Group", "academic_year_id": y1["id"], "batch_id": b1["id"]},
+    ).json()
+    join_attempt = client.post("/api/v1/groups/join", headers=stu_y2_hdr, json={"join_code": y1_group["join_code"]})
+    assert join_attempt.status_code == 409, join_attempt.text
+    assert "academic year" in join_attempt.json()["detail"].lower()

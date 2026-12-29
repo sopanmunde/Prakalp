@@ -122,6 +122,10 @@ function AdminDashboardInner() {
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [groups, setGroups] = useState<GroupDto[]>([]);
+  const [yearBatchFilter, setYearBatchFilter] = useState<{
+    academicYearId: string;
+    batchId: string;
+  }>({ academicYearId: "ALL", batchId: "ALL" });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,21 +135,36 @@ function AdminDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
+      const scope = {
+        academic_year_id:
+          yearBatchFilter.academicYearId !== "ALL"
+            ? yearBatchFilter.academicYearId
+            : undefined,
+        batch_id:
+          yearBatchFilter.batchId !== "ALL"
+            ? yearBatchFilter.batchId
+            : undefined,
+      };
+      const sp = new URLSearchParams();
+      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
+      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
+      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
+      const sumQs = sp.toString() ? `?${sp.toString()}` : "";
       const [ov, sum, usr, depts, yrs, btchs, rbs, projs, anns, logs, grps] =
         await Promise.all([
-          workspaceApi.overview(),
-          apiFetch<DashboardSummaryDto>("/dashboard/summary"),
+          workspaceApi.overview(scope),
+          apiFetch<DashboardSummaryDto>(`/dashboard/summary${sumQs}`),
           apiFetch<UserDto[]>("/admin/users?limit=200"),
           listDepartments(),
           listAcademicYears(),
           listBatches(),
           workspaceApi.listRubrics(),
-          apiFetch<ProjectDto[]>("/projects?limit=200"),
+          apiFetch<ProjectDto[]>(`/projects?limit=200${extraQs}`),
           workspaceApi
             .listAnnouncements()
             .catch(() => [] as AnnouncementDto[]),
           apiFetch<AuditLogDto[]>("/admin/audit-logs?limit=100"),
-          apiFetch<GroupDto[]>("/groups?limit=200").catch(
+          apiFetch<GroupDto[]>(`/groups?limit=200${extraQs}`).catch(
             () => [] as GroupDto[]
           ),
         ]);
@@ -168,7 +187,7 @@ function AdminDashboardInner() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [yearBatchFilter]);
 
   useEffect(() => {
     void loadData();
@@ -248,6 +267,8 @@ function AdminDashboardInner() {
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
+      yearBatchFilter={yearBatchFilter}
+      onYearBatchChange={setYearBatchFilter}
     >
       {activeView === "dashboard" && (
         <div className="space-y-4">

@@ -63,6 +63,7 @@ import {
 } from "@/components/dashboard/services/student-faculty-panels";
 import {
   apiFetch,
+  registrationApi,
   workspaceApi,
   type AnnouncementDto,
   type FeedbackDto,
@@ -114,6 +115,10 @@ function FacultyDashboardInner() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [yearBatchFilter, setYearBatchFilter] = useState<{
+    academicYearId: string;
+    batchId: string;
+  }>({ academicYearId: "ALL", batchId: "ALL" });
   const [activeQueueItem, setActiveQueueItem] =
     useState<ReviewQueueItem | null>(null);
   const [reviewComment, setReviewComment] = useState("");
@@ -137,16 +142,30 @@ function FacultyDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
+      const scope = {
+        academic_year_id:
+          yearBatchFilter.academicYearId !== "ALL"
+            ? yearBatchFilter.academicYearId
+            : undefined,
+        batch_id:
+          yearBatchFilter.batchId !== "ALL"
+            ? yearBatchFilter.batchId
+            : undefined,
+      };
+      const sp = new URLSearchParams();
+      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
+      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
+      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
       const [ov, grps, projs, mss, subs, fbs, mtgs, mrks, anns] =
         await Promise.all([
-          workspaceApi.overview(),
-          apiFetch<GroupDto[]>("/groups?limit=100"),
-          apiFetch<ProjectDto[]>("/projects?limit=100"),
+          workspaceApi.overview(scope),
+          apiFetch<GroupDto[]>(`/groups?limit=100${extraQs}`),
+          apiFetch<ProjectDto[]>(`/projects?limit=100${extraQs}`),
           workspaceApi.listMilestones(),
           workspaceApi.listSubmissions(),
           workspaceApi.listFeedback(),
           workspaceApi.listMeetings(),
-          workspaceApi.listMarks(),
+          workspaceApi.listMarks(scope),
           workspaceApi.listAnnouncements(),
         ]);
       setOverview(ov);
@@ -169,7 +188,7 @@ function FacultyDashboardInner() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [yearBatchFilter]);
 
   useEffect(() => {
     let active = true;
@@ -334,6 +353,8 @@ function FacultyDashboardInner() {
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
+      yearBatchFilter={yearBatchFilter}
+      onYearBatchChange={setYearBatchFilter}
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">

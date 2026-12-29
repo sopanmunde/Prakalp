@@ -17,7 +17,12 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
 @router.get("/summary", response_model=DashboardSummaryResponse)
-def get_dashboard_summary(current_user: User = Depends(require_permission("dashboard.read")), db: Session = Depends(get_db)) -> DashboardSummaryResponse:
+def get_dashboard_summary(
+    academic_year_id: str | None = None,
+    batch_id: str | None = None,
+    current_user: User = Depends(require_permission("dashboard.read")),
+    db: Session = Depends(get_db),
+) -> DashboardSummaryResponse:
     all_groups = db.scalars(
         select(Group)
         .options(selectinload(Group.department), selectinload(Group.members).selectinload(GroupMember.user).selectinload(User.student_profile), selectinload(Group.members).selectinload(GroupMember.user).selectinload(User.department), selectinload(Group.projects), selectinload(Group.guide_allocations).selectinload(GuideAllocation.faculty), selectinload(Group.guide_preferences).selectinload(GuidePreference.faculty).selectinload(User.department), selectinload(Group.workflow_events))
@@ -35,6 +40,10 @@ def get_dashboard_summary(current_user: User = Depends(require_permission("dashb
         visible_groups = [g for g in all_groups if any(a.faculty_id == current_user.id for a in g.guide_allocations)]
     else:
         visible_groups = [g for g in all_groups if user_belongs_to_group(current_user, g)]
+    if academic_year_id:
+        visible_groups = [g for g in visible_groups if str(g.academic_year_id or "") == academic_year_id]
+    if batch_id:
+        visible_groups = [g for g in visible_groups if str(g.batch_id or "") == batch_id]
 
     visible_projects = [p for g in visible_groups for p in g.projects]
     visible_projects.sort(key=lambda item: item.updated_at, reverse=True)

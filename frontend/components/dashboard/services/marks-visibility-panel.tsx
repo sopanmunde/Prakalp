@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -29,22 +29,27 @@ export function MarksVisibilityPanel({
 }) {
   const [rows, setRows] = useState<MarksVisibilityDto[]>([]);
 
-  const load = useCallback(async () => {
-    try {
-      const list = await cpmsApi.listMarksVisibility();
-      setRows(
-        departmentId
-          ? list.filter((r) => !r.department_id || r.department_id === departmentId)
-          : list
-      );
-    } catch {
-      // ignore if permission not present
-    }
-  }, [departmentId]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    cpmsApi
+      .listMarksVisibility()
+      .then((list) => {
+        if (!active) return;
+        setRows(
+          departmentId
+            ? list.filter(
+                (r) => !r.department_id || r.department_id === departmentId
+              )
+            : list
+        );
+      })
+      .catch(() => {
+        // ignore if permission not present
+      });
+    return () => {
+      active = false;
+    };
+  }, [departmentId]);
 
   return (
     <Card className="gap-0 py-0 shadow-xs">

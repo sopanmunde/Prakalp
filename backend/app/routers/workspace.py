@@ -251,9 +251,13 @@ def _rubric_out(r: RubricTemplate, dept_names: dict[uuid.UUID, str]) -> RubricTe
 
 @router.get("/overview", response_model=WorkspaceOverviewOut)
 def workspace_overview(
+    academic_year_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("dashboard.read")),
     db: Session = Depends(get_db),
 ) -> WorkspaceOverviewOut:
+    filter_year_id = academic_year_id
+    filter_batch_id = batch_id
     now = _utcnow()
     role_names = get_role_names(db, current_user)
     role_set = set(role_names)
@@ -353,7 +357,12 @@ def workspace_overview(
         return user_belongs_to_group(current_user, g)
 
     accessible_groups = [g for g in all_groups if _can_access_cached(g)]
-    accessible_projects = [p for p in all_projects if p.group and _can_access_cached(p.group)]
+    if filter_year_id is not None:
+        accessible_groups = [g for g in accessible_groups if g.academic_year_id == filter_year_id]
+    if filter_batch_id is not None:
+        accessible_groups = [g for g in accessible_groups if g.batch_id == filter_batch_id]
+    accessible_group_ids = {g.id for g in accessible_groups}
+    accessible_projects = [p for p in all_projects if p.group and p.group.id in accessible_group_ids]
     accessible_project_ids = {p.id for p in accessible_projects}
 
     projects_by_status: dict[str, int] = {}
@@ -1296,10 +1305,16 @@ def delete_rubric(
 
 @router.get("/marks", response_model=list[ProjectMarksOut])
 def list_marks(
+    academic_year_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("marks.read")),
     db: Session = Depends(get_db),
 ) -> list[ProjectMarksOut]:
     projects = _load_accessible_projects(db, current_user)
+    if academic_year_id is not None:
+        projects = [p for p in projects if p.group and p.group.academic_year_id == academic_year_id]
+    if batch_id is not None:
+        projects = [p for p in projects if p.group and p.group.batch_id == batch_id]
     proj_ids = [p.id for p in projects]
     names = _user_names_map(db)
     dept_names = {d.id: f"{d.name} ({d.code})" for d in db.scalars(select(Department)).all()}
@@ -1848,11 +1863,17 @@ def mark_all_notifications_read(
 
 @router.get("/analytics", response_model=AnalyticsOut)
 def get_analytics(
+    academic_year_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
     current_user: User = Depends(require_permission("reports.read")),
     db: Session = Depends(get_db),
 ) -> AnalyticsOut:
-    overview = workspace_overview(current_user=current_user, db=db)
+    overview = workspace_overview(academic_year_id=academic_year_id, batch_id=batch_id, current_user=current_user, db=db)
     projects = _load_accessible_projects(db, current_user)
+    if academic_year_id is not None:
+        projects = [p for p in projects if p.group and p.group.academic_year_id == academic_year_id]
+    if batch_id is not None:
+        projects = [p for p in projects if p.group and p.group.batch_id == batch_id]
     proj_ids = [p.id for p in projects]
     dept_names = {d.id: f"{d.name} ({d.code})" for d in db.scalars(select(Department)).all()}
     results = {r.project_id: r for r in db.scalars(select(Result).where(Result.project_id.in_(proj_ids or [uuid.UUID(int=0)]))).all()}

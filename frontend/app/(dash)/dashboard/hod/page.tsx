@@ -102,6 +102,10 @@ function HodDashboardInner() {
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [marks, setMarks] = useState<ProjectMarksDto[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsDto | null>(null);
+  const [yearBatchFilter, setYearBatchFilter] = useState<{
+    academicYearId: string;
+    batchId: string;
+  }>({ academicYearId: "ALL", batchId: "ALL" });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,16 +119,30 @@ function HodDashboardInner() {
     else setLoading(true);
     setError(null);
     try {
+      const scope = {
+        academic_year_id:
+          yearBatchFilter.academicYearId !== "ALL"
+            ? yearBatchFilter.academicYearId
+            : undefined,
+        batch_id:
+          yearBatchFilter.batchId !== "ALL"
+            ? yearBatchFilter.batchId
+            : undefined,
+      };
+      const sp = new URLSearchParams();
+      if (scope.academic_year_id) sp.set("academic_year_id", scope.academic_year_id);
+      if (scope.batch_id) sp.set("batch_id", scope.batch_id);
+      const extraQs = sp.toString() ? `&${sp.toString()}` : "";
       const [ov, projs, grps, facultyUsers, coords, revs, mrks, anl] =
         await Promise.all([
-          workspaceApi.overview(),
-          apiFetch<ProjectDto[]>("/projects?limit=100"),
-          apiFetch<GroupDto[]>("/groups?limit=100"),
+          workspaceApi.overview(scope),
+          apiFetch<ProjectDto[]>(`/projects?limit=100${extraQs}`),
+          apiFetch<GroupDto[]>(`/groups?limit=100${extraQs}`),
           apiFetch<UserDto[]>("/admin/users?role=MENTOR&limit=100"),
           workspaceApi.listCoordinators(),
           workspaceApi.listReviews(),
-          workspaceApi.listMarks(),
-          workspaceApi.analytics(),
+          workspaceApi.listMarks(scope),
+          workspaceApi.analytics(scope),
         ]);
       setOverview(ov);
       setProjects(projs);
@@ -142,7 +160,7 @@ function HodDashboardInner() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [yearBatchFilter]);
 
   useEffect(() => {
     let active = true;
@@ -263,7 +281,7 @@ function HodDashboardInner() {
   async function handleQuickLockMarks(projectId: string) {
     try {
       await workspaceApi.lockMarks(projectId);
-      toast.success("Compiled marks locked for Principal.");
+      toast.success("Compiled marks locked. Ready to publish to students.");
       await loadData(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to lock marks.");
@@ -292,6 +310,8 @@ function HodDashboardInner() {
       activeView={activeView}
       refreshing={refreshing}
       onRefresh={() => loadData(true)}
+      yearBatchFilter={yearBatchFilter}
+      onYearBatchChange={setYearBatchFilter}
     >
       {activeView === "dashboard" && overview && (
         <div className="space-y-4">

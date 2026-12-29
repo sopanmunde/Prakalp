@@ -184,7 +184,16 @@ def list_duplicate_topics(title: str, limit: int = 20, current_user: User = Depe
 
 
 @router.get("", response_model=list[ProjectPublic])
-def list_projects(status: str | None = None, q: str | None = None, limit: int = 50, offset: int = 0, current_user: User = Depends(require_permission("projects.read")), db: Session = Depends(get_db)) -> list[ProjectPublic]:
+def list_projects(
+    status: str | None = None,
+    q: str | None = None,
+    academic_year_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
+    limit: int = 50,
+    offset: int = 0,
+    current_user: User = Depends(require_permission("projects.read")),
+    db: Session = Depends(get_db),
+) -> list[ProjectPublic]:
     stmt = (
         select(Project)
         .options(
@@ -204,6 +213,10 @@ def list_projects(status: str | None = None, q: str | None = None, limit: int = 
         visible = [p for p in projects if p.group and any(a.faculty_id == current_user.id for a in p.group.guide_allocations)]
     else:
         visible = [p for p in projects if p.group and user_belongs_to_group(current_user, p.group)]
+    if academic_year_id is not None:
+        visible = [p for p in visible if p.group and p.group.academic_year_id == academic_year_id]
+    if batch_id is not None:
+        visible = [p for p in visible if p.group and p.group.batch_id == batch_id]
     if status:
         visible = [p for p in visible if (p.status.value if hasattr(p.status, "value") else str(p.status)) == status]
     if q:
